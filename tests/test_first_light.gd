@@ -160,7 +160,8 @@ func run() -> void:
 			light.play_button.grab_focus()
 			if DisplayServer.get_name() != "headless": await key(KEY_SPACE, true)
 			else: light.play_button.pressed.emit()
-			check(light.has_started and light.scene_body.visible and light.canvas.illustration == candidate, "Actual play control reveals the bundled static candidate without changing the earned source")
+			check(light.has_started and light.scene_body.visible and light.canvas.illustration == candidate, "Actual play control shows the earned reflection with its original illustration")
+			check(not light.skip_button.disabled, "Skip is available throughout the active replay")
 			await settle()
 			if DisplayServer.get_name() != "headless":
 				check(scroll.get_global_rect().encloses(light.canvas.get_global_rect()), "Real Play automatically reveals the main illustration without a QA scroll")
@@ -179,11 +180,22 @@ func run() -> void:
 			check(scroll.get_global_rect().encloses(light.skip_button.get_global_rect()), "Skip remains reachable by scrolling at each language/window size")
 			check(scroll.get_global_rect().encloses(light.caption.get_global_rect()), "All static native captions fit their original scroll viewport")
 			await capture_frame(dialog, locale + "-" + str(dimensions.x) + "-static")
+			check(light.skip_button.disabled, "The ending no longer offers a redundant skip action")
 			var candidate_geometry: Array[Rect2] = [light.canvas.get_global_rect(), light.caption.get_global_rect(), light.skip_button.get_global_rect()]
 			var candidate_pixels := PackedByteArray()
 			if DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
-				candidate_pixels = dialog.get_texture().get_image().get_data()
+				var ending: Image = dialog.get_texture().get_image()
+				candidate_pixels = ending.get_data()
+				# Hold the same native window and texture, change only the replay position.
+				var bounds := Rect2i(light.canvas.get_global_rect())
+				light.canvas.progress = 0.25
+				light.canvas.queue_redraw()
+				await RenderingServer.frame_post_draw
+				var early: Image = dialog.get_texture().get_image()
+				check(early.get_region(bounds).get_data() != ending.get_region(bounds).get_data(), "The bundled illustration still shows the moving path to NOT")
+				light.canvas.progress = 1.0
+				light.canvas.queue_redraw()
 			var image := Image.create(8, 8, false, Image.FORMAT_RGBA8)
 			image.fill(Color("47767c"))
 			var replacement := ImageTexture.create_from_image(image)

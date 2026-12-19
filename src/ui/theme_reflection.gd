@@ -16,6 +16,7 @@ func _add_first_light() -> void:
 	if body_column == null or not is_inside_tree() or is_instance_valid(first_light): return
 	var localization: Node = get_node_or_null("/root/Localization")
 	var english: bool = localization != null and localization.call("current_locale") == "en"
+	title = "A Thought Within the World" if english else "世界中的一点思考"
 	first_light = FirstLightType.new()
 	first_light.configure(english, _first_light_earned)
 	body_column.add_child(first_light)
@@ -97,7 +98,13 @@ static func milestones(hardware: Dictionary, system: Dictionary, locality: Dicti
 
 func configure(keys: Array[StringName], translate: Callable) -> void:
 	name = "ThemeReflection"
-	title = "A Thought Within the World"
+	var palette := Theme.new()
+	InstrumentTheme.apply_to(palette)
+	var background := InstrumentTheme.panel(Color("121f29"), InstrumentTheme.EDGE)
+	background.set_content_margin_all(12)
+	palette.set_stylebox("panel", "AcceptDialog", background)
+	theme = palette
+	get_ok_button().custom_minimum_size = Vector2(160, 40)
 	ok_button_text = translate.call(&"theme.close")
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(570,360)

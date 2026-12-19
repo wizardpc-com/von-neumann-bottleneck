@@ -9,24 +9,41 @@ class PathCanvas extends Control:
 	var illustration: Texture2D
 
 	func _draw() -> void:
-		if illustration != null and illustration.get_width() > 0 and illustration.get_height() > 0:
-			var ratio: float = minf(size.x / illustration.get_width(), size.y / illustration.get_height())
-			var image_size: Vector2 = illustration.get_size() * ratio
-			draw_texture_rect(illustration, Rect2((size - image_size) * 0.5, image_size), false)
-			return
-		var points := PackedVector2Array([
-			Vector2(size.x / 6.0, size.y * 0.5),
-			Vector2(size.x * 0.5, size.y * 0.5),
-			Vector2(size.x * 5.0 / 6.0, size.y * 0.5),
-		])
-		draw_polyline(points, Color("56747c"), 3.0, true)
-		for point: Vector2 in points:
-			draw_circle(point, 17.0, Color("152c38"))
-			draw_arc(point, 17.0, 0.0, TAU, 40, Color("a3d7d6"), 2.0, true)
-		# The output remains dark even when the retrospective path is complete.
-		draw_circle(points[2], 9.0, Color("07131e"))
-		var cursor: Vector2 = points[0].lerp(points[2], progress)
-		draw_circle(cursor + Vector2(0, -28), 5.0, Color("e4d6a2"))
+		var has_image := illustration != null and illustration.get_width() > 0 and illustration.get_height() > 0
+		draw_rect(Rect2(Vector2.ZERO, size), Color("0d1c26"))
+		if has_image:
+			var pane := Vector2(size.x, size.y - 46.0)
+			var scale_factor := maxf(pane.x / illustration.get_width(), pane.y / illustration.get_height())
+			var region := Rect2((illustration.get_size() - pane / scale_factor) * 0.5, pane / scale_factor)
+			draw_texture_rect_region(illustration, Rect2(Vector2.ZERO, pane), region)
+		var y := size.y - 23.0 if has_image else size.y * 0.5
+		var source := Vector2(size.x / 6.0, y)
+		var gate := Vector2(size.x * 0.5, y)
+		var lamp := Vector2(size.x * 5.0 / 6.0, y)
+		var high := Color("f6cb80")
+		var low := Color("81cbd5")
+		var input_progress := smoothstep(0.04, 0.48, progress)
+		var output_progress := smoothstep(0.51, 0.94, progress)
+		draw_line(source, lamp, Color("374c59"), 2.0, true)
+		draw_line(source, source.lerp(gate, input_progress), high, 3.0, true)
+		draw_line(gate, gate.lerp(lamp, output_progress), low, 2.0, true)
+		# This cursor follows the explanation. Only the input carries a high value.
+		if progress > 0.04 and progress < 0.94:
+			var cursor := source.lerp(gate, input_progress) if progress < 0.5 else gate.lerp(lamp, output_progress)
+			var tint := high if progress < 0.5 else low
+			draw_circle(cursor, 11.0, Color(tint, 0.14))
+			draw_circle(cursor, 4.0, tint)
+		draw_circle(source, 14.0, Color(high, 0.13))
+		draw_circle(source, 7.0, high)
+		var outline := Color("547481").lerp(low, smoothstep(0.43, 0.57, progress))
+		var triangle := PackedVector2Array([gate + Vector2(-12, -12), gate + Vector2(10, 0), gate + Vector2(-12, 12)])
+		draw_colored_polygon(triangle, Color("10232d"))
+		triangle.append(triangle[0])
+		draw_polyline(triangle, outline, 2.0, true)
+		draw_circle(gate + Vector2(14, 0), 4.0, Color("08141e"))
+		draw_arc(gate + Vector2(14, 0), 4.0, 0.0, TAU, 24, outline, 2.0, true)
+		draw_circle(lamp, 12.0, Color("061018"))
+		draw_arc(lamp, 12.0, 0.0, TAU, 48, Color("55717c").lerp(low, output_progress), 2.0, true)
 
 var english: bool = false
 var earned: Callable
@@ -51,27 +68,34 @@ func _ready() -> void:
 		preview_texture = load(DEFAULT_PREVIEW_PATH) as Texture2D
 	name = "FirstLight"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 6)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 16)
+	add_child(heading)
 	var title := Label.new()
 	title.text = _copy("第一束光", "The first light")
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_size_override("font_size", 18)
-	add_child(title)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", InstrumentTheme.ACCENT)
+	heading.add_child(title)
 	var note := Label.new()
 	note.text = _copy("你搭起的第一条线路", "The first line you built")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 16)
-	add_child(note)
+	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(note)
 	play_button = Button.new()
 	play_button.text = _copy("播放约3秒回顾", "Play a 3-second retrospective")
 	play_button.custom_minimum_size.y = 42
+	InstrumentTheme.primary(play_button)
 	play_button.pressed.connect(play)
 	add_child(play_button)
 	scene_body = VBoxContainer.new()
-	scene_body.add_theme_constant_override("separation", 10)
+	scene_body.add_theme_constant_override("separation", 8)
 	add_child(scene_body)
 	canvas = PathCanvas.new()
-	canvas.custom_minimum_size.y = 100
+	canvas.custom_minimum_size.y = 160
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scene_body.add_child(canvas)
 	var terminals := HBoxContainer.new()
@@ -82,13 +106,14 @@ func _ready() -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.add_theme_font_size_override("font_size", 16)
+		label.add_theme_color_override("font_color", Color("f6cb80") if terminals.get_child_count() == 0 else InstrumentTheme.ACCENT)
 		terminals.add_child(label)
 	caption = Label.new()
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	caption.add_theme_font_size_override("font_size", 16)
 	scene_body.add_child(caption)
 	skip_button = Button.new()
-	skip_button.text = _copy("跳到静态尾帧", "Skip to the static ending")
+	skip_button.text = _copy("跳到结尾", "Skip to the end")
 	skip_button.custom_minimum_size.y = 42
 	skip_button.pressed.connect(skip)
 	scene_body.add_child(skip_button)
@@ -119,7 +144,9 @@ func play() -> void:
 	elapsed = 0.0
 	playing = true
 	scene_body.show()
-	play_button.text = _copy("重播回顾", "Replay retrospective")
+	play_button.text = _copy("从头再看", "Replay")
+	skip_button.disabled = false
+	skip_button.text = _copy("跳到结尾", "Skip to the end")
 	if bool(ProjectSettings.get_setting("game/reduced_motion", false)):
 		skip()
 	else:
@@ -152,6 +179,10 @@ func _refresh_scene() -> void:
 	canvas.progress = elapsed / DURATION
 	canvas.illustration = preview_texture
 	canvas.queue_redraw()
+	if not playing:
+		if skip_button.has_focus(): play_button.grab_focus()
+		skip_button.disabled = true
+		skip_button.text = _copy("回顾结束", "Replay complete")
 	var lines: Array[String] = [_copy("你亲手搭起了一条可以检查的路径。", "You built a path that can be checked.")]
 	lines.append(_copy("NOT：输入1 → 输出0。灯灭也可以是正确答案。", "NOT: input 1 → output 0. A dark lamp can be the correct answer."))
 	caption.text = "\n".join(lines)

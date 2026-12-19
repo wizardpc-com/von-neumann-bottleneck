@@ -8,6 +8,10 @@ func _init() -> void: call_deferred("_run")
 func check(value: bool, message: String) -> void:
 	if not value: failures.append(message)
 func _run() -> void:
+	if not OS.get_user_data_dir().replace("\\", "/").contains("VonNeumannBottleneckChecks/"):
+		push_error("Run via scripts/verify-project.py with isolated audio preferences.")
+		quit(1)
+		return
 	var profile = Profile.new()
 	var events: Array = [Event.new(&"compute",0,8),Event.new(&"compute",2,4),Event.new(&"transfer",4,8),Event.new(&"compute",2,0)]
 	profile.configure(events,&"overlap",12)
@@ -15,6 +19,15 @@ func _run() -> void:
 	check(profile.sample(0)==Vector3.ZERO and profile.sample(4).z==0, "No future or zero-duration event announces overlap")
 	events[0].duration=1
 	check(is_equal_approx(profile.sample(12,12).x,2.0/3), "Profile owns interval copies")
+	# A transfer crosses two isolated compute intervals. Check partial windows
+	# out of order so a stale cursor cannot suppress activity after a seek.
+	profile.configure([Event.new(&"compute", 8, 3), Event.new(&"compute", 2, 3),
+		Event.new(&"read_data", 1, 8), Event.new(&"write_data", 10, 2)], &"system", 12)
+	check(profile.sample(11, 3).is_equal_approx(Vector3(1, 2.0/3, 2.0/3)), "Both I/O intervals intersect compute")
+	check(profile.sample(4, 4).is_equal_approx(Vector3(0.5, 0.75, 0.5)), "Earlier partial interval survives seeking")
+	check(profile.sample(8, 3).is_equal_approx(Vector3(0, 1, 0)), "Touching endpoints never overlap")
+	profile.configure([], &"system", 12)
+	check(profile.sample(12) == Vector3.ZERO, "Reconfiguration discards every previous intersection")
 	var solution: Dictionary = Catalog.reference_solution("buffers")
 	var report: Dictionary = Catalog.evaluate("buffers",solution.board,solution.program)
 	check(report.passed, "Real double-buffer reference succeeds")
@@ -24,12 +37,33 @@ func _run() -> void:
 	var density: Vector3 = profile.sample(trace.metrics.total_cycles,trace.metrics.total_cycles)
 	check(is_equal_approx(density.z * trace.metrics.total_cycles,trace.metrics.overlap), "Overlap audio mapping agrees with authoritative metrics")
 	var settings: Node = root.get_node("WindowMode")
+	settings.set_ambience(false,0.3,false)
+	var silent := Player.new()
+	root.add_child(silent)
+	for voice: AudioStreamPlayer in silent.voices:
+		check(voice.stream == null, "Default-off ambience allocates no PCM")
+	silent.free()
 	settings.set_ambience(true,0.3,false)
 	var player = Player.new(); root.add_child(player)
 	player.focused = true # Headless fixture explicitly simulates a focused window.
+	for i: int in player.voices.size():
+		var loop := player.voices[i].stream as AudioStreamWAV
+		var bytes := loop.data
+		check(loop == Player._tone(i), "Repeated visits reuse the same PCM")
+		check(loop.loop_mode == AudioStreamWAV.LOOP_FORWARD and loop.loop_end * 2 == bytes.size(), "Loop covers the whole buffer")
+		check(bytes.decode_s16(0) == 0 and bytes.decode_s16(2) == -bytes.decode_s16(bytes.size()-2), "Value and slope match at the seam")
+		check(bytes.slice(0, bytes.size() >> 1) == bytes.slice(bytes.size() >> 1), "The two-second waveform repeats exactly")
 	player.configure(trace.events,&"overlap",trace.metrics.total_cycles)
 	player.advance(12,true); player._process(1.0)
 	check(player.envelope.length()>0 and player.voices.size()==3, "Three bounded voices respond to activity")
+	var running_gain: float = player.envelope.length()
+	player.advance(12,false)
+	player._process(1.0)
+	check(player.envelope.length() < 0.12 * running_gain and player.envelope.length() > 0.0, "Pause fades while quickly yielding to cues")
+	player.advance(2,false)
+	player._process(0.1)
+	for voice: AudioStreamPlayer in player.voices:
+		check(not voice.playing, "Paused seek leaves no stranded voices")
 	player.advance(2,true)
 	check(player.envelope==Vector3.ZERO, "Seeking backwards resets envelopes without replaying missed events")
 	player.advance(12,false); player._process(3.0)

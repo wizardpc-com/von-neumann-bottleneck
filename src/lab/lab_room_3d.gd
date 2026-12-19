@@ -43,7 +43,6 @@ var _plates: Dictionary = {}
 var _chapter_lights: Array[StandardMaterial3D] = []
 var _gallery: Array = []
 var _idle_time: float = 0.0
-var _desk_light: SpotLight3D
 var _dust: GPUParticles3D
 var _station_labels: Array[Label3D] = []
 var _board_viewport: SubViewport
@@ -122,6 +121,16 @@ func _ready() -> void:
 			mesh.hide()
 		if mesh_name.begins_with("Achievements |") and mesh_name not in ["Achievements | sculpted wall inset", "Achievements | ceramic inset", "Achievements | unprinted plaque"]:
 			mesh.hide()
+		if mesh_name == "Reader integral wedge":
+			# The original sloped stand cut through the flat handbook. Keep
+			# its material and passive blocker, with a flush pad under the cover.
+			var pad := BoxMesh.new()
+			var desktop := 1.425
+			var book_bottom := 1.46 - 0.045 * 0.5
+			pad.size = Vector3(1.06, book_bottom - desktop, 0.68)
+			pad.material = mesh.get_active_material(0)
+			mesh.mesh = pad
+			mesh.global_transform = Transform3D(Basis.IDENTITY, Vector3(-1.71, (desktop + book_bottom) * 0.5, 3.05))
 		_add_mesh_collision(mesh)
 	_setup_furnishings()
 	_setup_status_displays()
@@ -205,8 +214,6 @@ func _process(delta: float) -> void:
 	else:
 		_look_current = _look_current.lerp(_look_target, 1.0 - exp(-10.0 * delta))
 	_idle_time = 0.0 if reduced else _idle_time + delta
-	if _desk_light != null:
-		_desk_light.light_energy = 0.85
 	for index in range(_chapter_lights.size()):
 		if _chapter_lights[index].emission_enabled:
 			_chapter_lights[index].emission_energy_multiplier = 0.5 if reduced else 0.5 + 0.12 * sin(_idle_time * 0.6 + index * 0.7)
@@ -468,7 +475,7 @@ func _set_hover(id: String) -> void:
 			if id != "terminal": mesh.material_overlay = _hover_material
 		hover_changed.emit(id)
 
-func _add_mesh_collision(mesh: MeshInstance3D) -> void:
+func _add_mesh_collision(mesh: MeshInstance3D, plate_region: String = "") -> void:
 	if mesh.mesh == null:
 		return
 	var id: String = ""
@@ -480,6 +487,10 @@ func _add_mesh_collision(mesh: MeshInstance3D) -> void:
 		var meshes: Array = _region_meshes.get(id, [])
 		meshes.append(mesh)
 		_region_meshes[id] = meshes
+	else:
+		# Wall plaques share the object's action, but stay outside its camera
+		# bounds. Their own triangles still respect all intervening blockers.
+		id = plate_region
 	if id.is_empty() and not _has_opaque_surface(mesh):
 		return
 	var shape := mesh.mesh.create_trimesh_shape()
@@ -558,7 +569,18 @@ func update_progress(stations: Array[Dictionary], completed: int, total: int, wo
 		var small: bool = id in ["handbook", "settings", "feedback"]
 		var width: float = 0.59 if small else 1.80
 		var text_width: float = DISPLAY_FONT.get_string_size(plate.text, HORIZONTAL_ALIGNMENT_LEFT, -1, plate.font_size).x
-		plate.pixel_size = minf(0.0025 if small else 0.005, width / maxf(text_width, 1.0))
+		# The book cover conceals the foot of its sign. Fit the glyphs to
+		# the exposed enamel without moving the plate or its pick surface.
+		var max_size := 0.00195 if small else 0.0045
+		plate.offset.y = 4.0
+		if id == "handbook":
+			max_size = 0.00165
+			plate.offset.y = 9.0
+		elif english and id == "settings":
+			# Leave room below the baseline for the descender of the g.
+			max_size = 0.0018
+			plate.offset.y = 8.0
+		plate.pixel_size = minf(max_size, width / maxf(text_width, 1.0))
 	var count := maxi(0, works_count)
 	var latest: Dictionary = works[-1] if count > 0 and not works.is_empty() and works[-1] is Dictionary else {}
 	var latest_name := str(latest.get("name", ""))
@@ -616,21 +638,22 @@ func _setup_status_displays() -> void:
 		for slot in range(4):
 			var left: float = bounds.position.x + 0.22 + (slot % 2) * (bounds.size.x - 0.35) / 2.0
 			var width: float = (bounds.size.x - 0.65) / 2.0
-			var top: float = bounds.end.y - 0.38 - floorf(slot / 2.0) * 0.36
+			# Leave the lower row above the physical shelf, including its front lip.
+			var top: float = bounds.end.y - 0.30 - floorf(slot / 2.0) * 0.32
 			var cells: Array[Label3D] = []
 			for index in range(32):
-				var point := Vector3(left + 0.10 + float(index % 8) * (width - 0.2) / 7.0, top - 0.06 - floorf(float(index) / 8.0) * 0.075, front)
+				var point := Vector3(left + 0.12 + float(index % 8) * (width - 0.24) / 7.0, top - 0.055 - floorf(float(index) / 8.0) * 0.055, front)
 				var pixel := _surface_label(works_board, point, 0.0035, 28)
 				pixel.text = "■"
-				pixel.scale = Vector3(1.2,0.6,1.0)
+				pixel.scale = Vector3(1.2,0.48,1.0)
 				pixel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				cells.append(pixel)
 			_gallery.append(cells)
 			if slot == 0: _work_pixels = cells
 			for offset in [-1.0, 1.0]:
-				var rail := _box("Works | gallery rail", works_board.to_global(Vector3(left + width * 0.5, top - 0.16 + offset * 0.16, front)), Vector3(width, 0.035, 0.04), Palette.LAB_TRIM)
+				var rail := _box("Works | gallery rail", works_board.to_global(Vector3(left + width * 0.5, top - 0.14 + offset * 0.14, front)), Vector3(width, 0.02, 0.04), Palette.LAB_TRIM)
 				rail.scale = works_board.global_basis.get_scale()
-				var stile := _box("Works | gallery stile", works_board.to_global(Vector3(left + width * 0.5 + offset * width * 0.5, top - 0.16, front)), Vector3(0.035, 0.32, 0.04), Palette.LAB_TRIM)
+				var stile := _box("Works | gallery stile", works_board.to_global(Vector3(left + width * 0.5 + offset * width * 0.5, top - 0.14, front)), Vector3(0.025, 0.28, 0.04), Palette.LAB_TRIM)
 				stile.scale = works_board.global_basis.get_scale()
 	var achievements := model.find_child("Achievements | ceramic inset", true, false) as MeshInstance3D
 	if achievements != null:
@@ -733,18 +756,18 @@ func _setup_globe() -> void:
 		_globe_material.emission_enabled = false
 		_globe_material.emission = Color("bceee4")
 		_globe_material.emission_texture = _globe_material.albedo_texture
-		_globe_material.emission_energy_multiplier = 0.65
+		_globe_material.emission_energy_multiplier = 0.32
 		globe.material_override = _globe_material
 	_globe_light = OmniLight3D.new(); _globe_light.name = "FirstLight"
 	_globe_light.light_color = Color("bceee4")
-	_globe_light.light_energy = 1.1
-	_globe_light.omni_range = 2.0
+	_globe_light.light_energy = 0.42
+	_globe_light.omni_range = 1.25
 	_globe_light.visible = false
 	model.add_child(_globe_light)
 	_globe_light.global_position = globe.global_position
 	# A small additive halo stays visible in the release renderer without whitening the map.
 	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color(0.3, 1.0, 0.86, 0.65), Color(0.3, 1.0, 0.86, 0.0)])
+	gradient.colors = PackedColorArray([Color(0.3, 1.0, 0.86, 0.32), Color(0.3, 1.0, 0.86, 0.0)])
 	var glow_texture := GradientTexture2D.new()
 	glow_texture.gradient = gradient
 	glow_texture.width = 128; glow_texture.height = 128
@@ -809,9 +832,10 @@ func _setup_environment() -> void:
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	world_environment.environment = environment
 	viewport.add_child(world_environment)
-	_add_light(Vector3(-3.5, 6.0, 4.0), Vector3(0, 1.2, 0), Palette.LAB_LIGHT, 0.60, 75.0, 19.0, true)
-	_add_light(Vector3(4.5, 5.5, 1.0), Vector3(0, 2, -1), Color("e0edf1"), 0.42, 75.0, 18.0, true)
-	_add_light(Vector3(0, 5.6, 1.5), Vector3(0, 1.4, 2.4), Palette.LAB_LIGHT, 0.22, 48.0, 9.0, false)
+	# Leave headroom where the key, fill and reading light meet the porcelain.
+	_add_light(Vector3(-3.5, 6.0, 4.0), Vector3(0, 1.2, 0), Palette.LAB_LIGHT, 0.39, 75.0, 19.0, true)
+	_add_light(Vector3(4.5, 5.5, 1.0), Vector3(0, 2, -1), Color("e0edf1"), 0.24, 75.0, 18.0, true)
+	_add_light(Vector3(0, 5.6, 1.5), Vector3(0, 1.4, 2.4), Palette.LAB_LIGHT, 0.08, 48.0, 9.0, false)
 	_add_light(Vector3(-1.2, 6.8, -8.6), Vector3(-1.2, 5.1, -11.7), Palette.LAB_LIGHT, 0.55, 62.0, 10.0, false)
 
 func _add_light(position_3d: Vector3, target: Vector3, color: Color, energy: float, angle: float, distance: float, shadows: bool) -> void:
@@ -837,42 +861,81 @@ func _plate_name(id: String, english: bool) -> String:
 	}
 	return names[id][1 if english else 0]
 
-func _box(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
+func _furnishing(mesh_name: String, point: Vector3, shape: Mesh, color: Color, plate_region: String = "") -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.name = mesh_name
-	var box := BoxMesh.new()
-	box.size = dimensions
-	instance.mesh = box
+	instance.mesh = shape
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.65
 	instance.material_override = material
 	model.add_child(instance, true)
 	instance.global_position = point
-	_add_mesh_collision(instance)
+	_add_mesh_collision(instance, plate_region)
 	return instance
 
-func _cylinder(mesh_name: String, point: Vector3, radius: float, height: float, color: Color) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.name = mesh_name
+func _box(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color, plate_region: String = "") -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = dimensions
+	return _furnishing(mesh_name, point, box, color, plate_region)
+
+func _cylinder(mesh_name: String, point: Vector3, radius: float, height: float, color: Color, top_radius: float = -1.0) -> MeshInstance3D:
 	var shape := CylinderMesh.new()
-	shape.top_radius = radius; shape.bottom_radius = radius; shape.height = height
+	shape.top_radius = radius if top_radius < 0 else top_radius
+	shape.bottom_radius = radius
+	shape.height = height
 	shape.radial_segments = 24
-	instance.mesh = shape
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color; material.roughness = 0.65
-	instance.material_override = material
-	model.add_child(instance, true)
-	instance.global_position = point
-	_add_mesh_collision(instance)
-	return instance
+	return _furnishing(mesh_name, point, shape, color)
 
-func _rounded(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color, radius: float) -> void:
-	_box(mesh_name, point, Vector3(dimensions.x - radius * 2, dimensions.y, dimensions.z), color)
-	_box(mesh_name, point, Vector3(dimensions.x, dimensions.y, dimensions.z - radius * 2), color)
-	for x in [-1.0, 1.0]:
-		for z in [-1.0, 1.0]:
-			_cylinder(mesh_name, point + Vector3(x * (dimensions.x / 2 - radius), 0, z * (dimensions.z / 2 - radius)), radius, dimensions.y, color)
+## A single closed outline replaces six overlapping solids. Each corner has the
+## original cylinder's six segments. Caps share continuous UVs across the cover.
+func _rounded(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color, radius: float) -> MeshInstance3D:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := dimensions * 0.5
+	var corners := [Vector2(1,1), Vector2(-1,1), Vector2(-1,-1), Vector2(1,-1)]
+	# Measure the actual polygon, including each 15-degree chord. One repeat
+	# around the rim gives straight edges and tight bends the same U density.
+	var straight := Vector2(dimensions.x, dimensions.z) - Vector2.ONE * (2.0 * radius)
+	var chord := 2.0 * radius * sin(PI / 24.0)
+	var perimeter := 2.0 * (straight.x + straight.y) + 24.0 * chord
+	var distance := 0.0
+	var seam := Vector2.ZERO
+	for corner: int in 4:
+		var center: Vector2 = corners[corner] * Vector2(half.x - radius, half.z - radius)
+		for step: int in 7:
+			var normal := Vector2.from_angle((corner + step / 6.0) * PI * 0.5)
+			var edge := center + normal * radius
+			if corner == 0 and step == 0: seam = edge
+			for side: float in [1.0, -1.0]:
+				var vertex := Vector3(edge.x, side * half.y, edge.y)
+				surface.set_normal(Vector3.UP * side)
+				surface.set_uv(edge / Vector2(dimensions.x, dimensions.z) + Vector2.ONE * 0.5)
+				surface.add_vertex(vertex)
+				surface.set_normal(Vector3(normal.x, 0, normal.y))
+				surface.set_uv(Vector2(distance / perimeter, (1.0 - side) * 0.5))
+				surface.add_vertex(vertex)
+			distance += chord if step < 6 else straight[corner % 2]
+	# End at U=1 on a separate pair. Reusing U=0 here would reverse the
+	# last straight edge and give the shared tangent opposite directions.
+	for side: float in [1.0, -1.0]:
+		surface.set_normal(Vector3.RIGHT)
+		surface.set_uv(Vector2(1.0, (1.0 - side) * 0.5))
+		surface.add_vertex(Vector3(seam.x, side * half.y, seam.y))
+	for index: int in 28:
+		# Vertex order for every column: upper cap, upper rim, lower cap, lower rim.
+		var a := index * 4
+		var b := (index + 1) * 4
+		var closing := index == 27
+		var upper := b if closing else b + 1
+		var lower := b + 1 if closing else b + 3
+		for vertex: int in [a + 3, lower, a + 1, a + 1, lower, upper]:
+			surface.add_index(vertex)
+		if index > 0 and not closing:
+			for vertex: int in [0, a, b, 2, b + 2, a + 2]:
+				surface.add_index(vertex)
+	surface.generate_tangents()
+	return _furnishing(mesh_name, point, surface.commit(), color)
 
 func _setup_furnishings() -> void:
 	var noise := FastNoiseLite.new()
@@ -893,7 +956,12 @@ func _setup_furnishings() -> void:
 			mesh.material_override = finish
 		if title.begins_with("Workstation |") and "light" not in title.to_lower():
 			var ceramic := StandardMaterial3D.new()
-			ceramic.albedo_color = Palette.DESK_TOP if "top" in title else Palette.DESK_EDGE
+			# The upward-facing porcelain catches both softboxes. Lower its
+			# reflectance locally while keeping the vertical bridge unchanged.
+			ceramic.albedo_color = Palette.DESK_EDGE
+			if "ceramic top" in title:
+				ceramic.albedo_color = Palette.DESK_TOP.darkened(0.24)
+				ceramic.metallic_specular = 0.18
 			if "rim" in title or "seam" in title: ceramic.albedo_color = Palette.LAB_TRIM
 			ceramic.roughness = 0.82
 			mesh.material_override = ceramic
@@ -913,10 +981,9 @@ func _setup_furnishings() -> void:
 			mesh.hide()
 	_rounded("Handbook | pages", Vector3(-1.71,1.55,3.05), Vector3(1.08,0.15,0.76), Color("c2baa2"),0.035)
 	for y in [1.46,1.65]:
-		_rounded("Handbook | cloth cover", Vector3(-1.71,y,3.05), Vector3(1.19,0.045,0.84),Color("234c58"),0.055)
-	var cover := model.find_child("Handbook | cloth cover",true,false) as MeshInstance3D
-	var cloth := cover.material_override as StandardMaterial3D
-	cloth.normal_enabled = true; cloth.normal_texture = texture; cloth.roughness = 0.95
+		var cover := _rounded("Handbook | cloth cover", Vector3(-1.71,y,3.05), Vector3(1.19,0.045,0.84),Color("234c58"),0.055)
+		var cloth := cover.material_override as StandardMaterial3D
+		cloth.normal_enabled = true; cloth.normal_texture = texture; cloth.roughness = 0.95
 	_cylinder("Handbook | rounded spine",Vector3(-2.26,1.55,3.05),0.105,0.78,Color("234c58")).rotation_degrees.x = 90
 	for y in [1.50,1.53,1.56,1.59]:
 		_box("Handbook | page edge",Vector3(-1.69,y,3.433),Vector3(1.0,0.006,0.004),Color("8d8b7e"))
@@ -925,21 +992,27 @@ func _setup_furnishings() -> void:
 	for x in [2.90,3.14,3.38]:
 		var knob := _cylinder("Settings | rotary dial",Vector3(x,1.73,2.91),0.08,0.15,Color("23343c"))
 		(knob.material_override as StandardMaterial3D).metallic = 0.55
-		_cylinder("Settings | dial cap",Vector3(x,1.81,2.91),0.065,0.012,Color("b3bbb8"))
+		_cylinder("Settings | dial cap",Vector3(x,1.81,2.91),0.065,0.012,Color("899491"))
 		_box("Settings | dial index",Vector3(x,1.82,2.89),Vector3(0.012,0.006,0.055),Color("28363b"))
 	var indicator := _cylinder("Settings | power indicator",Vector3(3.45,1.663,3.16),0.022,0.014,Color("8ed8c5"))
 	var indicator_material := indicator.material_override as StandardMaterial3D
 	indicator_material.emission_enabled = true; indicator_material.emission = Color("8ed8c5")
 	_rounded("Letter | tray base",Vector3(2.06,1.44,3.02),Vector3(1.18,0.055,0.9),Palette.LAB_TRIM,0.07)
 	for x in [1.49,2.63]:
-		_rounded("Letter | tray lip",Vector3(x,1.50,3.02),Vector3(0.05,0.12,0.9),Palette.DESK_EDGE,0.02)
-	_box("Letter | envelope",Vector3(2.06,1.485,3.03),Vector3(0.91,0.023,0.62),Palette.LAB_LIGHT)
+		_rounded("Letter | tray lip",Vector3(x,1.50,3.02),Vector3(0.05,0.12,0.9),Color("82999c"),0.02)
+	var letter := _box("Letter | envelope",Vector3(2.06,1.485,3.03),Vector3(0.91,0.023,0.62),Color("baaf95"))
+	(letter.material_override as StandardMaterial3D).metallic_specular = 0.18
 	for side in [-1.0,1.0]:
-		var fold := _box("Letter | envelope fold",Vector3(2.06+side*0.20,1.499,2.99),Vector3(0.47,0.004,0.012),Palette.LAB_INK_SOFT)
-		fold.rotation.y = side * -0.5
+		var fold := _box("Letter | envelope fold",Vector3(2.06+side*0.22,1.50,2.93),Vector3(0.56,0.005,0.022),Color("6d6252"))
+		fold.rotation.y = side * 0.66
+	_cylinder("Letter | seal", Vector3(2.06,1.508,3.10),0.055,0.014,Color("324954"))
 	# Passive equipment is outside the journey board's clickable/focus bounds.
 	for x in [-5.65,-4.60]:
 		_cylinder("Equipment | upright",Vector3(x,2.52,-0.35),0.045,2.60,Color("7f8c8c"))
+	# The rack stands beyond the desktop. Seat its plinth on a narrow
+	# ceramic pedestal, with a recessed graphite foot at floor level.
+	_rounded("Equipment | foot",Vector3(-5.125,0.06,-0.35),Vector3(0.94,0.12,0.56),Palette.LAB_INK,0.06)
+	_rounded("Equipment | pedestal",Vector3(-5.125,0.64,-0.35),Vector3(1.06,1.04,0.64),Palette.DESK_EDGE,0.08)
 	_rounded("Equipment | plinth",Vector3(-5.125,1.22,-0.35),Vector3(1.3,0.12,0.72),Color("23343d"),0.08)
 	for index in range(LabState.STATIONS.size()):
 		var y := 3.65 - index * 0.21
@@ -952,15 +1025,21 @@ func _setup_furnishings() -> void:
 		material.roughness = 0.22
 		material.emission = Color("8ed8c5"); material.emission_energy_multiplier = 0.5
 		_chapter_lights.append(material)
-		var point := Vector3(2.43 + (index % 6) * 0.39,4.86 - floorf(index / 6.0) * 0.40,-11.56)
-		var rim := _cylinder("Achievements | medal rim",point,0.175,0.045,Color("9c8356"))
+		var point := Vector3(2.43 + (index % 6) * 0.39,5.04 - floorf(index / 6.0) * 0.30,-11.56)
+		var rim := _cylinder("Achievements | medal rim",point,0.13,0.045,Color("9c8356"))
 		rim.rotation_degrees.x = 90
-		var medal := _cylinder("Achievements | chapter seal",point+Vector3(0,0,0.03),0.135,0.045,Color("344a50"))
+		var medal := _cylinder("Achievements | chapter seal",point+Vector3(0,0,0.03),0.10,0.045,Color("344a50"))
 		medal.rotation_degrees.x = 90; medal.material_override = material
-	for segment in [Vector3(-4.77,1.43,0.85),Vector3(-3.64,1.43,2.01)]:
-		var cable := _cylinder("Equipment | terminal cable",segment,0.018,2.3,Color("27353d"))
-		if segment.x < -4.0: cable.rotation_degrees.x = 90
-		else: cable.rotation_degrees.z = 90
+	# The lead exits the front of the rack and drops behind the desktop.
+	var socket := Vector3(-4.77, 1.22, 0.0)
+	var inlet := Vector3(-4.03, 1.35, 1.15)
+	var start := socket
+	for step: int in range(1, 7):
+		var t := step / 6.0
+		var end := socket.lerp(inlet, t) + Vector3.DOWN * (1.20 * t * (1.0 - t))
+		var cable := _cylinder("Equipment | terminal cable", start.lerp(end, 0.5), 0.021, start.distance_to(end) + 0.006, Palette.LAB_INK)
+		cable.quaternion = Quaternion(Vector3.UP, start.direction_to(end))
+		start = end
 	var positions := {"handbook":Vector3(-1.70,1.72,3.29),"settings":Vector3(3.14,1.56,3.35),"feedback":Vector3(2.06,1.52,3.55),"works":Vector3(-1.9,6.95,-11.5),"achievements":Vector3(3.4,6.12,-11.5),"archive":Vector3(-7.20,4.40,-1.85)}
 	for id: String in positions:
 		var small: bool = id in ["handbook","settings","feedback"]
@@ -972,9 +1051,9 @@ func _setup_furnishings() -> void:
 		if small: plate.rotation_degrees.x = -20
 		if id == "archive": plate.rotation_degrees.y = 90
 		var prefix: String = {"handbook":"Handbook |", "settings":"Settings |", "feedback":"Letter |"}.get(id,"Nameplate |")
-		var backing := _box(prefix + " engraved plate " + id, positions[id],Vector3(0.78 if small else 2.2,0.16 if small else 0.36,0.016),Palette.LAB_TRIM)
+		var backing := _box(prefix + " engraved plate " + id, positions[id],Vector3(0.78 if small else 2.2,0.16 if small else 0.36,0.016),Palette.LAB_TRIM,id)
 		backing.rotation = plate.rotation
-		var face := _box(prefix + " plate face " + id, positions[id] + plate.basis.z * 0.011,Vector3(0.75 if small else 2.16,0.14 if small else 0.32,0.008),Palette.LAB_WALL_TOP)
+		var face := _box(prefix + " plate face " + id, positions[id] + plate.basis.z * 0.011,Vector3(0.75 if small else 2.16,0.14 if small else 0.32,0.008),Palette.LAB_WALL_TOP,id)
 		face.rotation = plate.rotation
 		(backing.material_override as StandardMaterial3D).metallic = 0.55
 		plate.position += plate.basis.z * 0.02
@@ -982,15 +1061,16 @@ func _setup_furnishings() -> void:
 	# A shaded metal lamp and an actual shadowed pool, without covering the glass.
 	_cylinder("Lamp | foot",Vector3(-2.48,1.49,2.85),0.25,0.08,Color("303d43"))
 	_cylinder("Lamp | stem",Vector3(-2.48,2.19,2.85),0.035,1.36,Palette.LAB_TRIM)
-	var shade := _cylinder("Lamp | shade",Vector3(-2.48,2.88,2.85),0.32,0.24,Palette.DESK_EDGE)
-	(shade.mesh as CylinderMesh).top_radius = 0.16
-	_desk_light = SpotLight3D.new()
-	_desk_light.light_color = Palette.LAB_LIGHT; _desk_light.light_energy = 0.85
-	_desk_light.spot_range = 7.0; _desk_light.spot_angle = 65.0
-	_desk_light.shadow_enabled = true; _desk_light.light_size = 0.15
-	_desk_light.shadow_bias = 0.5; _desk_light.shadow_normal_bias = 1.0
-	viewport.add_child(_desk_light); _desk_light.position = Vector3(-2.48,2.73,2.85)
-	_desk_light.look_at(Vector3(-1.55,1.4,3.05))
+	var shade := _cylinder("Lamp | shade",Vector3(-2.48,2.88,2.85),0.32,0.24,Palette.DESK_EDGE.darkened(0.17),0.16)
+	(shade.material_override as StandardMaterial3D).metallic_specular = 0.18
+	_cylinder("Lamp | trim",Vector3(-2.48,2.76,2.85),0.325,0.018,Palette.LAB_INK_SOFT)
+	var desk_light := SpotLight3D.new()
+	desk_light.light_color = Palette.LAB_WARM; desk_light.light_energy = 0.34
+	desk_light.spot_range = 2.7; desk_light.spot_angle = 51.0
+	desk_light.shadow_enabled = true; desk_light.light_size = 0.15
+	desk_light.shadow_bias = 0.5; desk_light.shadow_normal_bias = 1.0
+	viewport.add_child(desk_light); desk_light.position = Vector3(-2.48,2.73,2.85)
+	desk_light.look_at(Vector3(-1.55,1.4,3.05))
 
 	_dust = GPUParticles3D.new()
 	_dust.amount = 4; _dust.lifetime = 8.0; _dust.preprocess = 8.0

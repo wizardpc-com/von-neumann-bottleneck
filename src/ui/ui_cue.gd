@@ -1,31 +1,67 @@
 extends RefCounted
 ## Short event cues share the player's Effects bus and never schedule game actions.
+const Relays = preload("res://src/lab/audio/relay_bank.gd")
+
+class Voice extends AudioStreamPlayer:
+	var started := -1
+	var success_frame := -1
+
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_PAUSABLE
+		bus = &"Effects"
+		volume_db = -19.0
+		get_window().focus_exited.connect(stop)
+
+	func _process(_delta: float) -> void:
+		if playing and AudioServer.is_bus_mute(AudioServer.get_bus_index("Effects")):
+			stop()
+
+	func _notification(what: int) -> void:
+		# A cue that was already sounding must not resume after a cinematic.
+		if what == NOTIFICATION_PAUSED: stop()
+
 static func play(host: Node, event: StringName) -> void:
-	if DisplayServer.get_name() == "headless": return
+	if DisplayServer.get_name() == "headless" or not host.is_inside_tree(): return
+	if host.get_tree().paused or not host.get_window().has_focus(): return
 	var bus: int = AudioServer.get_bus_index("Effects")
 	if bus < 0 or AudioServer.is_bus_mute(bus): return
-	var voice: AudioStreamPlayer = host.get_node_or_null("UiCueVoice") as AudioStreamPlayer
-	if voice == null:
-		voice = AudioStreamPlayer.new()
-		voice.name = "UiCueVoice"
-		voice.bus = &"Effects"
-		voice.volume_db = -19.0
-		host.add_child(voice)
-	var frequencies: Dictionary = {&"connect":660.0, &"reject":196.0, &"run":392.0, &"fail":164.8, &"met":784.0, &"improve":880.0, &"save":523.25}
-	var frequency: float = float(frequencies.get(event, 440.0))
-	const RATE := 22050
-	const FRAMES := 2646
-	var bytes := PackedByteArray()
-	bytes.resize(FRAMES * 2)
-	for index: int in FRAMES:
-		var t: float = float(index) / RATE
-		var envelope: float = sin(PI * float(index) / FRAMES)
-		bytes.encode_s16(index * 2, roundi(sin(TAU * frequency * t) * envelope * envelope * 0.22 * 32767.0))
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = RATE
-	stream.data = bytes
-	voice.stream = stream
+	_play_relay(host, event)
+
+static func _play_relay(host: Node, event: StringName) -> void:
+	var sample := Relays.sample(event)
+	if sample == null: return
+	var now := Time.get_ticks_msec()
+	var success_frame := Engine.get_process_frames() if event in [&"met", &"improve"] else -1
+	# A synchronous run can produce its result in the very same frame.
+	# Preserve the attack of both sounds, but never accumulate a queue of cues.
+	var voice: Voice
+	var previous_success: Voice
+	var duplicate: Voice
+	for slot: String in ["UiCueVoice", "UiCueTail"]:
+		var current := host.get_node_or_null(slot) as Voice
+		if current == null:
+			if previous_success != null or duplicate != null: break
+			if voice != null and not voice.playing: break
+			current = Voice.new()
+			current.name = slot
+			host.add_child(current)
+		if current.playing:
+			if success_frame >= 0 and current.success_frame == success_frame:
+				previous_success = current
+			if sample == current.stream and now - current.started < 45:
+				duplicate = current
+		if voice == null or not current.playing or (voice.playing and current.started < voice.started):
+			voice = current
+	# A replay can announce completion and then improvement. Reuse its
+	# success voice in call order, leaving the run cue and the banner alone.
+	if duplicate != null:
+		if previous_success != null and previous_success != duplicate: previous_success.stop()
+		duplicate.success_frame = success_frame
+		return
+	if previous_success != null: voice = previous_success
+	voice.success_frame = success_frame
+	voice.started = now
+	voice.stream = sample
 	voice.play()
 
 static func met(host: Node, again: bool) -> void:

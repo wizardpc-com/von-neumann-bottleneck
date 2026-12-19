@@ -586,7 +586,7 @@ func refresh_request_strip() -> void:
 		request_strip.add_child(card)
 		var column := VBoxContainer.new(); column.add_theme_constant_override("separation",2); card.add_child(column)
 		if index == revealed:
-			label(text2("未知", "Unknown"),column,20)
+			label(text2("未知", "Unknown"),column,20).autowrap_mode = TextServer.AUTOWRAP_OFF
 			break
 		var access: Dictionary = active_trace.metrics.accesses[index]
 		var decision: Dictionary = active_trace.metrics.decisions[index]

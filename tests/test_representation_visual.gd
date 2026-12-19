@@ -69,9 +69,28 @@ func run() -> void:
 	player.toggle_play(); player._process(1.0)
 	check(player.current == 1,"Playback advances recorded event order")
 	ProjectSettings.set_setting("game/reduced_motion",true)
-	player.step(); player.queue_redraw(); await process_frame
+	await process_frame
+	check(not player.playing and player.current == 1,"Turning on reduced motion stops playback at the selected event")
+	check(scene.trace_play.disabled and scene.trace_play.focus_mode == Control.FOCUS_NONE and not scene.trace_step.disabled,"Reduced motion disables only continuous replay")
+	scene.trace_step.pressed.emit()
 	check(not player.playing and player.current == 2,"Static stepping remains usable with reduced motion")
+	var last_event: int = player.recorded_events.size()-1
+	player.seek(last_event)
+	var last_detail: String = scene.details.text
+	player.toggle_play()
+	check(not player.playing and player.current == last_event and scene.details.text == last_detail,"A replay request cannot rewind the inspected last event under reduced motion")
+	scene.show_trace(scene.order_choice.selected)
+	check(scene.trace_play.disabled and not scene.trace_step.disabled and player.current == -1,"Reopening a recording keeps static inspection available without selecting an event")
+	scene.trace_step.pressed.emit()
+	check(player.current == 0 and not player.playing,"Reopened static recording steps to the first event")
 	ProjectSettings.set_setting("game/reduced_motion",false)
+	await process_frame
+	check(not scene.trace_play.disabled and scene.trace_play.focus_mode == Control.FOCUS_ALL and not player.playing and player.current == 0,"Restoring motion enables replay without starting it")
+	player.seek(last_event)
+	scene.trace_play.pressed.emit()
+	check(player.playing and player.current == 0,"Explicit replay from the end restarts at the first event")
+	player.set_playing(false)
+	player.seek(2)
 	check(scene.history[0].traces[0].canonical_signature() == signature,"Animation never mutates simulation evidence")
 	check(scene.recorded_plan_label.text.contains("与草稿一致"),"Recorded source is labeled before inspecting its cache")
 	scene.edit_plan(Model.represent(scene.plan,0,"rle"))
@@ -214,6 +233,14 @@ func run() -> void:
 		scene.trace_player.step()
 		check_replay_detail(scene,replay_label+": first step after switching uses the new recording")
 		check(scene.history[revised_index].traces[0].canonical_signature() == replay_signature and scene.history[paired_index].traces[0].canonical_signature() == paired_signature,replay_label+": switching recordings preserves both measured sources")
+	scene.english = true
+	for task_index: int in [0,4]:
+		scene.change_task(task_index)
+		scene.edit_plan(Model.initial_plan())
+		scene.refresh_plan()
+		check(scene.draft_label.text.begins_with("Current draft: 1 block · "),"English draft uses singular for task %d" % task_index)
+		scene.edit_plan(Model.split(scene.plan,0,16))
+		check(scene.draft_label.text.begins_with("Current draft: 2 blocks · "),"English draft uses plural for task %d" % task_index)
 	scene.queue_free(); await process_frame
 	print("PASS: test_representation_visual " if failures == 0 else "FAIL: test_representation_visual ",checks," checks, ",failures," failures")
 	quit(0 if failures == 0 else 1)

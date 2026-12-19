@@ -99,6 +99,14 @@ func _ready() -> void:
 	get_node("/root/TaskNavigation").remember_candidate_visit("representation",task)
 	_playtest_start()
 
+func _process(_delta: float) -> void:
+	# Settings can change while this recording is paused.
+	if not trace_step.disabled: refresh_replay_action()
+
+func refresh_replay_action() -> void:
+	var unavailable: bool = not trace_player.can_replay()
+	if trace_play.disabled != unavailable: set_action_disabled(trace_play,unavailable)
+
 func toggle_language() -> void:
 	english = not english
 	var localization := get_node_or_null("/root/Localization")
@@ -523,12 +531,13 @@ func refresh_plan() -> void:
 		row.set_text(0,"[%d, %d)" % [block.start,block.end]); row.set_text(1,str(block.codec)); row.set_text(2,str(block.stored_bytes)); row.set_text(3,"%d + %d" % [block.payload_bytes,block.metadata_bytes])
 		row.set_tooltip_text(0,JSON.stringify(block,"  "))
 		if i == selected_block: row.select(0)
-	draft_label.text = text2("当前草稿：%d块 · 实际编码后存储%dB · 所有字节恰好覆盖一次","Current draft: %d blocks · actual encoded storage %dB · every byte covered exactly once") % [plan.size(),stored]
+	var count: String = text2("%d块", "%d block" if plan.size() == 1 else "%d blocks") % plan.size()
+	draft_label.text = text2("当前草稿：%s · 实际编码后存储%dB · 所有字节恰好覆盖一次","Current draft: %s · actual encoded storage %dB · every byte covered exactly once") % [count,stored]
 	if task == 3: draft_label.text += text2("；保留源后实际存储/准备峰值%dB", "; retained-source storage/preparation peak%dB") % [64+online_writes]
 	if task == 4:
 		var stored_b: int = 0
 		for block: Dictionary in Model.block_evidence(Catalog.asset(5),plan): stored_b += int(block.stored_bytes)
-		draft_label.text = text2("当前草稿：%d块 · 实际空间：资产A %dB / 资产B %dB\n两份资产共用划分与表示；运行后比较各订单服务成本。", "Current draft: %d blocks · actual storage: Asset A %dB / Asset B %dB\nBoth assets use the same partition and codecs; run to compare order service costs.") % [plan.size(),stored,stored_b]
+		draft_label.text = text2("当前草稿：%s · 实际空间：资产A %dB / 资产B %dB\n两份资产共用划分与表示；运行后比较各订单服务成本。", "Current draft: %s · actual storage: Asset A %dB / Asset B %dB\nBoth assets use the same partition and codecs; run to compare order service costs.") % [count,stored,stored_b]
 	refresh_actions()
 
 func refresh_request_preview() -> void:
@@ -604,7 +613,7 @@ func run_current() -> void:
 	elif not completed.has(false):
 		var review_action: Button = find_child("CompletedRegionReview",true,false) as Button
 		status.text = text2("五份任务均已达标。点击“%s”回顾成果；保存方案与比较记录后继续，也可留在这里探索。", "All five tasks met. Open “%s” to revisit your achievements; save your plans and comparisons to continue, or keep exploring here.") % review_action.text
-	if not bool(ProjectSettings.get_setting("game/reduced_motion",false)): trace_player.toggle_play()
+	trace_player.toggle_play()
 	if accepted and candidate_journey and not chapter_was_complete and representation_review_evidence().size() == 5:
 		call_deferred("_present_chapter5_cinematic")
 
@@ -708,7 +717,8 @@ func show_trace(index: int) -> void:
 	if root_row.get_first_child() != null: events.scroll_to_item(root_row.get_first_child())
 	trace_player.configure(replay_events,english)
 	for board: Control in byte_boards: board.show_event({})
-	set_action_disabled(trace_play,replay_events.is_empty()); set_action_disabled(trace_step,replay_events.is_empty())
+	refresh_replay_action()
+	set_action_disabled(trace_step,replay_events.is_empty())
 	details.text = text2("选中事件查看实际字节、恢复输出、缓存前后和驱逐。\n记录方案：", "Select an event for actual bytes, restored values, cache before/after and evictions.\nRecorded plan: ")+plan_text(row.plan)
 
 func refresh_recorded_plan_label() -> void:

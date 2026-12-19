@@ -29,8 +29,12 @@ func set_playing(value: bool) -> void:
 	playing_changed.emit(playing)
 	queue_redraw()
 
+func can_replay() -> bool:
+	return not recorded_events.is_empty() and not bool(ProjectSettings.get_setting("game/reduced_motion",false))
+
 func toggle_play() -> void:
 	if playing: set_playing(false); return
+	if not can_replay(): return
 	if current < 0 or current >= recorded_events.size()-1: seek(0)
 	set_playing(true)
 
@@ -51,7 +55,7 @@ func display_duration() -> float:
 
 func _process(delta: float) -> void:
 	if not playing: return
-	if bool(ProjectSettings.get_setting("game/reduced_motion",false)):
+	if not can_replay():
 		set_playing(false)
 		return
 	elapsed += delta

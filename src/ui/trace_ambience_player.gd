@@ -1,7 +1,9 @@
 extends Node
 ## Scene-owned, quiet placeholder voices. Only copied intervals and playback position enter.
 const Profile = preload("res://src/ui/trace_ambience_profile.gd")
+static var _tones: Dictionary[int, AudioStreamWAV] = {}
 var profile = Profile.new()
+@onready var settings: Node = get_node("/root/WindowMode")
 var voices: Array[AudioStreamPlayer] = []
 var envelope := Vector3.ZERO
 var target := Vector3.ZERO
@@ -14,7 +16,8 @@ func _ready() -> void:
 	focused = get_window().has_focus()
 	for index: int in 3:
 		var voice := AudioStreamPlayer.new()
-		voice.stream = _tone(index)
+		if settings.ambience_enabled and settings.ambience_volume > 0.0:
+			voice.stream = _tone(index)
 		voice.bus = &"Ambience"
 		voice.volume_db = -80.0
 		add_child(voice)
@@ -28,16 +31,19 @@ func configure(events: Array, domain: StringName, duration: float) -> void:
 
 func advance(cycle: float, running: bool) -> void:
 	if cycle < position or absf(cycle-position) > 16.0:
-		envelope = Vector3.ZERO
+		stop()
 	position = cycle
 	active = running
+	if not running or not focused or not settings.ambience_enabled or settings.ambience_volume <= 0.0:
+		target = Vector3.ZERO
+		return
 	var density: Vector3 = profile.sample(cycle)
 	if density.z <= 0.0:
 		# Sequential work within the window must not masquerade as concurrent voices.
 		if density.x >= density.y: density.y = 0.0
 		else: density.x = 0.0
 	# Background, compute and transfer voices; overlap emerges from simultaneous voices.
-	target = Vector3(0.18, density.x, density.y) if active else Vector3.ZERO
+	target = Vector3(0.18, density.x, density.y)
 
 func stop() -> void:
 	active = false; target = Vector3.ZERO; envelope = Vector3.ZERO; position = 0.0
@@ -48,21 +54,29 @@ func _lose_focus() -> void:
 	stop()
 
 func _process(delta: float) -> void:
-	var settings: Node = get_node("/root/WindowMode")
 	var enabled: bool = settings.ambience_enabled and settings.ambience_volume > 0.0 and focused
-	var desired: Vector3 = target if enabled else Vector3.ZERO
-	if settings.ambience_reduced_dynamics and active and enabled:
+	if not enabled:
+		if envelope != Vector3.ZERO:
+			envelope = Vector3.ZERO
+			for voice: AudioStreamPlayer in voices: voice.stop()
+		return
+	if not active and envelope == Vector3.ZERO: return
+	var desired: Vector3 = target
+	if settings.ambience_reduced_dynamics and active:
 		desired = Vector3(0.18, 0.25 if target.y > 0 else 0.0, 0.2 if target.z > 0 else 0.0)
 	envelope = envelope.lerp(desired, 1.0-exp(-delta / 1.0))
+	if not active and envelope.length_squared() < 0.000001:
+		envelope = Vector3.ZERO
 	for index: int in voices.size():
 		var voice: AudioStreamPlayer = voices[index]
 		var gain: float = envelope[index]
 		voice.volume_db = linear_to_db(maxf(0.0001, gain))
 		# Headless verification has no audio mixer; keep the same envelope without starting streams.
 		if DisplayServer.get_name() == "headless": continue
-		if enabled and gain > 0.001:
+		if gain > 0.001:
+			if voice.stream == null: voice.stream = _tone(index)
 			if not voice.playing: voice.play()
-		elif gain < 0.001 or not enabled:
+		elif voice.playing:
 			voice.stop()
 
 func _exit_tree() -> void:
@@ -70,6 +84,7 @@ func _exit_tree() -> void:
 	for voice: AudioStreamPlayer in voices: voice.stream = null
 
 static func _tone(index: int) -> AudioStreamWAV:
+	if _tones.has(index): return _tones[index]
 	# Integral-frequency, four-second loops have continuous value and slope at the seam.
 	# Small harmonic pads, no event-triggered transients, random noise or pitch acceleration.
 	const RATE := 22050
@@ -87,4 +102,5 @@ static func _tone(index: int) -> AudioStreamWAV:
 	stream.data = bytes
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	stream.loop_end = RATE * SECONDS
+	_tones[index] = stream
 	return stream

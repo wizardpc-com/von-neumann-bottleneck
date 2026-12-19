@@ -15,6 +15,15 @@ func _run() -> void:
 	check(profile.sample(0)==Vector3.ZERO and profile.sample(4).z==0, "No future or zero-duration event announces overlap")
 	events[0].duration=1
 	check(is_equal_approx(profile.sample(12,12).x,2.0/3), "Profile owns interval copies")
+	# A transfer crosses two isolated compute intervals. Check partial windows
+	# out of order so a stale cursor cannot suppress activity after a seek.
+	profile.configure([Event.new(&"compute", 8, 3), Event.new(&"compute", 2, 3),
+		Event.new(&"read_data", 1, 8), Event.new(&"write_data", 10, 2)], &"system", 12)
+	check(profile.sample(11, 3).is_equal_approx(Vector3(1, 2.0/3, 2.0/3)), "Both I/O intervals intersect compute")
+	check(profile.sample(4, 4).is_equal_approx(Vector3(0.5, 0.75, 0.5)), "Earlier partial interval survives seeking")
+	check(profile.sample(8, 3).is_equal_approx(Vector3(0, 1, 0)), "Touching endpoints never overlap")
+	profile.configure([], &"system", 12)
+	check(profile.sample(12) == Vector3.ZERO, "Reconfiguration discards every previous intersection")
 	var solution: Dictionary = Catalog.reference_solution("buffers")
 	var report: Dictionary = Catalog.evaluate("buffers",solution.board,solution.program)
 	check(report.passed, "Real double-buffer reference succeeds")
@@ -24,12 +33,22 @@ func _run() -> void:
 	var density: Vector3 = profile.sample(trace.metrics.total_cycles,trace.metrics.total_cycles)
 	check(is_equal_approx(density.z * trace.metrics.total_cycles,trace.metrics.overlap), "Overlap audio mapping agrees with authoritative metrics")
 	var settings: Node = root.get_node("WindowMode")
+	settings.set_ambience(false,0.3,false)
+	var silent := Player.new()
+	root.add_child(silent)
+	for voice: AudioStreamPlayer in silent.voices:
+		check(voice.stream == null, "Default-off ambience allocates no PCM")
+	silent.free()
 	settings.set_ambience(true,0.3,false)
 	var player = Player.new(); root.add_child(player)
 	player.focused = true # Headless fixture explicitly simulates a focused window.
 	player.configure(trace.events,&"overlap",trace.metrics.total_cycles)
 	player.advance(12,true); player._process(1.0)
 	check(player.envelope.length()>0 and player.voices.size()==3, "Three bounded voices respond to activity")
+	player.advance(2,false)
+	player._process(0.1)
+	for voice: AudioStreamPlayer in player.voices:
+		check(not voice.playing, "Paused seek leaves no stranded voices")
 	player.advance(2,true)
 	check(player.envelope==Vector3.ZERO, "Seeking backwards resets envelopes without replaying missed events")
 	player.advance(12,false); player._process(3.0)

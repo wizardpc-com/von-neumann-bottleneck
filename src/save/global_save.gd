@@ -119,7 +119,24 @@ func load_game() -> bool:
 	if status in [&"missing", &"corrupt"]:
 		var backup_result: Dictionary = _read_save(storage_path + BACKUP_SUFFIX)
 		var backup_status: StringName = StringName(backup_result.get("status", &"corrupt"))
-		if backup_status != &"ok":
+		if status == &"missing" and FileAccess.file_exists(storage_path + TEMP_SUFFIX):
+			# A crash between the rotation and install renames leaves no primary.
+			# Keep both originals before a normal save can reuse the temporary path.
+			var temporary := _read_save(storage_path + TEMP_SUFFIX)
+			if temporary.status == &"unknown_schema" or backup_status == &"unknown_schema":
+				_recovery_failed("Unsupported interrupted global save version.")
+				recovery_notice = &"save.recovery.newer"
+				return false
+			if temporary.status != &"ok" and backup_status != &"ok":
+				return _recovery_failed("No valid interrupted global save snapshot.")
+			for path: String in [storage_path + TEMP_SUFFIX, storage_path + BACKUP_SUFFIX]:
+				var preserved := Migration.preserve_file(path)
+				if not preserved.ok: return _recovery_failed(preserved.error)
+				if not preserved.path.is_empty(): recovery_details += preserved.path + "\n"
+			if temporary.status == &"ok":
+				result = temporary
+				last_warning = "Recovered the interrupted global save temporary file."
+		if result.status != &"ok" and backup_status != &"ok":
 			if status == &"missing":
 				if backup_status != &"missing":
 					last_error = String(backup_result.get("error", "Global save backup is corrupt."))
@@ -130,9 +147,14 @@ func load_game() -> bool:
 			disk_write_allowed = false
 			_suspend_saves = false
 			return false
-		result = backup_result
-		_loaded_from_backup = true
-		last_warning = "Recovered the previous valid global save backup."
+		if result.status != &"ok":
+			if status == &"corrupt":
+				var original := Migration.preserve_file(storage_path)
+				if not original.ok: return _recovery_failed(original.error)
+				recovery_details += original.path + "\n"
+			result = backup_result
+			_loaded_from_backup = true
+			last_warning = "Recovered the previous valid global save backup."
 	var snapshot: Dictionary = result.get("data", {})
 	_legacy_signatures = int(snapshot.get("signature_version", 1)) == 1
 	if _legacy_signatures:
@@ -254,7 +276,7 @@ func continue_scene_path() -> String:
 	return "res://src/campaign/task_tree.tscn" if has_resume_progress() or _has_saved_overlap_drafts() or recent else ""
 
 func _writer_compatible() -> bool:
-	for path: String in [storage_path, storage_path + BACKUP_SUFFIX]:
+	for path: String in [storage_path, storage_path + BACKUP_SUFFIX, storage_path + TEMP_SUFFIX]:
 		if _read_save(path).get("status")==&"unknown_schema":
 			disk_write_allowed=false
 			last_error="A newer or unknown save requires a compatible game version. Writing is disabled."
@@ -640,6 +662,10 @@ func _read_save(path: String) -> Dictionary:
 	if not parsed is Dictionary:
 		return {"status": &"corrupt", "error": "Global save is not a JSON object."}
 	var snapshot := parsed as Dictionary
+	for marker: String in ["schema_version", "minimum_writer_version", "signature_version"]:
+		var version: Variant = snapshot.get(marker, 1)
+		if not (version is int or version is float) or float(version) != floorf(float(version)):
+			return {"status": &"unknown_schema", "error": "Unsupported global save version marker."}
 	var schema_version: int = int(snapshot.get("schema_version", 0))
 	if schema_version not in [1, SCHEMA_VERSION] or int(snapshot.get("minimum_writer_version",1)) > WRITER_VERSION:
 		return {
@@ -648,22 +674,40 @@ func _read_save(path: String) -> Dictionary:
 		}
 	if int(snapshot.get("signature_version", 1)) not in [1, Migration.VERSION]:
 		return {"status": &"unknown_schema", "error": "Unsupported global save signature version."}
-	if not snapshot.get("game", {}) is Dictionary:
-		return {"status": &"corrupt", "error": "Global save has no Game object."}
 	for key: String in snapshot:
 		if key not in ["schema_version","signature_version","saved_at_utc","game","minimum_writer_version"]:
 			return {"status":&"unknown_schema","error":"Unknown save fields; writing is disabled."}
+	if not snapshot.get("game") is Dictionary:
+		return {"status": &"corrupt", "error": "Global save has no Game object."}
 	var known_domains: Dictionary = _save_snapshot().game
 	for key: String in snapshot.get("game",{}):
 		if key not in ["hardware","system","locality","overlap","layout"]:
 			return {"status":&"unknown_schema","error":"Unknown chapter data; writing is disabled."}
 		var domain: Variant = snapshot.game[key]
 		if domain is Dictionary:
-			if int(domain.get("schema_version",1))>1:
+			var chapter_version: Variant = domain.get("schema_version", 1)
+			if chapter_version != null and (not (chapter_version is int or chapter_version is float) or chapter_version > 1):
 				return {"status":&"unknown_schema","error":"Newer chapter schema; writing is disabled."}
 			for field: String in domain:
 				if not known_domains[key].has(field):
 					return {"status":&"unknown_schema","error":"Unknown chapter fields; writing is disabled."}
+	# Scan all future-version markers before classifying damage as recoverable.
+	for key: String in snapshot.game:
+		var chapter: Variant = snapshot.game[key]
+		if not chapter is Dictionary:
+			return {"status": &"corrupt", "error": "Invalid chapter object: " + key}
+		if chapter.get("schema_version", 1) != 1:
+			return {"status": &"corrupt", "error": "Invalid chapter version: " + key}
+		for field: String in chapter:
+			var shape: Variant = known_domains[key][field]
+			if (shape is Dictionary or shape is Array) and typeof(chapter[field]) != typeof(shape):
+				return {"status": &"corrupt", "error": "Invalid chapter field: " + key + "/" + field}
+		for level: Variant in chapter.get("completed_levels", []):
+			if not level is String:
+				return {"status": &"corrupt", "error": "Invalid completed level in " + key}
+	var hardware: Dictionary = snapshot.game.get("hardware", {})
+	if hardware.get("schema_version") != 1 or not hardware.get("completed_levels") is Array or not hardware.get("designs") is Array:
+		return {"status": &"corrupt", "error": "Invalid hardware manifest."}
 	return {"status": &"ok", "data": snapshot.duplicate(true)}
 
 

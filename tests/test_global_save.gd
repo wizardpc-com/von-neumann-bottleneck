@@ -38,6 +38,8 @@ func _run() -> void:
 	_test_exploration_resume()
 	_test_overlap_resume()
 	_test_corrupt_and_unknown_schema()
+	_test_structural_recovery()
+	_test_interrupted_global_save()
 	_test_new_game_and_mode_isolation()
 	for service: Node in services:
 		service.free()
@@ -278,6 +280,105 @@ func _test_corrupt_and_unknown_schema() -> void:
 		and FileAccess.file_exists(save_path + ".bak"),
 		"A future-schema backup without a primary must also be preserved and rejected."
 	)
+
+
+func _test_structural_recovery() -> void:
+	_clear_fixture_files()
+	var writer = _service()
+	writer.game_player_content = _build_player([&"tutorial"])
+	_assert(writer.save_game(true), "Write structural recovery fixture.")
+	var valid := FileAccess.get_file_as_string(save_path)
+	for damage: String in ["missing game", "missing hardware", "null hardware", "bad levels", "bad chapter", "bad level id", "bad drafts", "bad chapter version"]:
+		_clear_fixture_files()
+		var broken: Dictionary = JSON.parse_string(valid)
+		match damage:
+			"missing game": broken.erase("game")
+			"missing hardware": broken.game.erase("hardware")
+			"null hardware": broken.game.hardware = null
+			"bad levels": broken.game.hardware.completed_levels = {}
+			"bad chapter": broken.game.system = []
+			"bad level id": broken.game.locality.completed_levels = [null]
+			"bad drafts": broken.game.layout.drafts = []
+			"bad chapter version": broken.game.hardware.schema_version = null
+		_write_text(save_path, JSON.stringify(broken))
+		var original := save_path + ".pre-stable-" + FileAccess.get_sha256(save_path) + ".bak"
+		_write_text(save_path + ".bak", valid)
+		var recovered = _service()
+		_assert(recovered.load_game() and "backup" in recovered.last_warning, damage + ": use the valid backup.")
+		_assert(recovered.save_game() and _service().load_game(), damage + ": survive ordinary save and restart.")
+		_assert(FileAccess.file_exists(original) and FileAccess.get_file_as_string(original) == JSON.stringify(broken),
+			damage + ": preserve damaged primary for manual recovery.")
+	_clear_fixture_files()
+	var invalid: Dictionary = JSON.parse_string(valid)
+	invalid.game.hardware = null
+	_write_text(save_path, JSON.stringify(invalid))
+	var reader = _service()
+	_assert(not reader.load_game() and not reader.save_game() and FileAccess.get_file_as_string(save_path) == JSON.stringify(invalid),
+		"Structural damage without recovery must not be overwritten.")
+	invalid.game.system.schema_version = 99
+	_write_text(save_path, JSON.stringify(invalid))
+	_write_text(save_path + ".bak", valid)
+	reader = _service()
+	_assert(not reader.load_game() and not reader.disk_write_allowed, "A future chapter outranks damage elsewhere.")
+	var legacy: Dictionary = JSON.parse_string(valid)
+	legacy.schema_version = 1
+	legacy.erase("minimum_writer_version")
+	legacy.game.erase("overlap")
+	legacy.game.erase("layout")
+	_write_text(save_path, JSON.stringify(legacy))
+	reader = _service()
+	_assert(reader.load_game() and reader.last_warning.is_empty(), "Earlier chapters do not require later domains.")
+
+
+func _test_interrupted_global_save() -> void:
+	_clear_fixture_files()
+	var writer = _service()
+	writer.game_player_content = _build_player([&"tutorial"])
+	_assert(writer.save_game(true), "Write previous committed progress.")
+	var previous := FileAccess.get_file_as_string(save_path)
+	writer.game_player_content = _build_player([&"tutorial", &"half_adder"])
+	_assert(writer.save_game(true), "Write the intended replacement with matching workbench.")
+	var intended := FileAccess.get_file_as_string(save_path)
+	var temporary := save_path + ".tmp"
+	for scenario: String in ["rotation", "first write", "primary wins", "bad temporary", "broken manifest", "only damaged", "future temporary", "future backup", "archive conflict"]:
+		_clear_fixture_files()
+		_build_player([&"tutorial", &"half_adder"])
+		if scenario == "primary wins": _write_text(save_path, previous)
+		if scenario not in ["first write", "only damaged", "primary wins"]:
+			_write_text(save_path + ".bak", previous if scenario != "future backup" else '{"schema_version":99}')
+		var raw := intended
+		if scenario in ["bad temporary", "only damaged"]: raw = "{broken"
+		if scenario == "broken manifest":
+			var incomplete: Dictionary = JSON.parse_string(intended)
+			incomplete.game.hardware.erase("designs")
+			raw = JSON.stringify(incomplete)
+		if scenario == "future temporary": raw = '{"schema_version":99}'
+		if scenario == "archive conflict": raw += "\n"
+		_write_text(temporary, raw)
+		var archive := temporary + ".pre-stable-" + FileAccess.get_sha256(temporary) + ".bak"
+		if scenario == "archive conflict": _write_text(archive, "mismatch")
+		var reader = _service()
+		if scenario in ["only damaged", "future temporary", "future backup", "archive conflict"]:
+			_assert(not reader.load_game() and not reader.disk_write_allowed and not reader.save_game()
+				and FileAccess.get_file_as_string(temporary) == raw and not FileAccess.file_exists(save_path),
+				scenario + ": block writes and preserve transaction.")
+			continue
+		var newer := scenario in ["rotation", "first write"]
+		_assert(reader.load_game() and reader.game_player_content.completed_levels.has(&"half_adder") == newer,
+			scenario + ": select the correct snapshot.")
+		_assert(reader.save_game(), scenario + ": save after recovery.")
+		var restarted = _service()
+		_assert(restarted.load_game() and restarted.game_player_content.completed_levels.has(&"half_adder") == newer,
+			scenario + ": recovered progress survives restart.")
+		if newer:
+			_assert(FileAccess.file_exists(archive) and FileAccess.get_file_as_string(archive) == intended,
+				scenario + ": retain original temporary bytes.")
+	_clear_fixture_files()
+	_write_text(save_path, previous)
+	_write_text(temporary, '{"schema_version":99}')
+	var compatible = _service()
+	_assert(compatible.load_game() and not compatible.save_game() and FileAccess.get_file_as_string(temporary) == '{"schema_version":99}',
+		"A readable primary must not authorize overwriting a future temporary.")
 
 
 func _test_new_game_and_mode_isolation() -> void:

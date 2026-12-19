@@ -4,6 +4,7 @@ const Relays = preload("res://src/lab/audio/relay_bank.gd")
 
 class Voice extends AudioStreamPlayer:
 	var started := -1
+	var success_frame := -1
 
 	func _ready() -> void:
 		process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -24,22 +25,41 @@ static func play(host: Node, event: StringName) -> void:
 	if host.get_tree().paused or not host.get_window().has_focus(): return
 	var bus: int = AudioServer.get_bus_index("Effects")
 	if bus < 0 or AudioServer.is_bus_mute(bus): return
+	_play_relay(host, event)
+
+static func _play_relay(host: Node, event: StringName) -> void:
 	var sample := Relays.sample(event)
 	if sample == null: return
 	var now := Time.get_ticks_msec()
+	var success_frame := Engine.get_process_frames() if event in [&"met", &"improve"] else -1
 	# A synchronous run can produce its result in the very same frame.
 	# Preserve the attack of both sounds, but never accumulate a queue of cues.
 	var voice: Voice
+	var previous_success: Voice
+	var duplicate: Voice
 	for slot: String in ["UiCueVoice", "UiCueTail"]:
 		var current := host.get_node_or_null(slot) as Voice
 		if current == null:
+			if previous_success != null or duplicate != null: break
 			if voice != null and not voice.playing: break
 			current = Voice.new()
 			current.name = slot
 			host.add_child(current)
-		if current.playing and sample == current.stream and now - current.started < 45: return
+		if current.playing:
+			if success_frame >= 0 and current.success_frame == success_frame:
+				previous_success = current
+			if sample == current.stream and now - current.started < 45:
+				duplicate = current
 		if voice == null or not current.playing or (voice.playing and current.started < voice.started):
 			voice = current
+	# A replay can announce completion and then improvement. Reuse its
+	# success voice in call order, leaving the run cue and the banner alone.
+	if duplicate != null:
+		if previous_success != null and previous_success != duplicate: previous_success.stop()
+		duplicate.success_frame = success_frame
+		return
+	if previous_success != null: voice = previous_success
+	voice.success_frame = success_frame
 	voice.started = now
 	voice.stream = sample
 	voice.play()

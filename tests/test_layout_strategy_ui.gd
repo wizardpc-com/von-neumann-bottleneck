@@ -237,6 +237,17 @@ func exercise(locale: String) -> void:
 	check(host.event_table.get_root().get_child_count() > 0 and host.event_detail.text.contains("MEMORY"),
 		"Memory filter reads authoritative transfer events "+locale)
 	await capture(locale+"-evidence-1280")
+	var memory_root: TreeItem = host.event_table.get_root()
+	var last_memory: TreeItem = memory_root.get_child(memory_root.get_child_count()-1)
+	var source_index: int = int(last_memory.get_metadata(0))
+	last_memory.select(0); host._event_selected()
+	await choose(host.event_filter,2)
+	var retained: TreeItem = host.event_table.get_selected()
+	var hit_retained: bool = false
+	for y: int in range(0,int(host.event_table.size.y),4):
+		if host.event_table.get_item_at_position(Vector2(16,y)) == retained: hit_retained = true; break
+	check(retained != null and int(retained.get_metadata(0)) == source_index and hit_retained,"All events keeps the selected late memory event visible "+locale)
+	await choose(host.event_filter,1)
 	var batch_rows: Array[Dictionary] = host.session.rows()
 	await choose(host.workload_choice,1)
 	check(host.session.task_id == "scan_serial" and host.session.draft() == starter and host.session.rows().is_empty(),

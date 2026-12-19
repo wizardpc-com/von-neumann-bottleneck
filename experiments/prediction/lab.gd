@@ -497,6 +497,10 @@ func decision_reason(reason: String) -> String:
 	return reason
 
 func refresh() -> void:
+	if selected_run < 0:
+		history_list.deselect_all()
+	elif not history_list.is_selected(selected_run):
+		history_list.select(selected_run)
 	mission.text = mission_text()
 	_refresh_journey_context()
 	recorded_source.text = source_caption()

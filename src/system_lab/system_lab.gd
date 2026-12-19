@@ -2358,9 +2358,9 @@ func _run_debug_case() -> void:
 
 func _run_official() -> void:
 	run_comparison.hide()
-	if is_instance_valid(journey_context): journey_context.measurement_recorded()
 	if not _prepare_run():
 		return
+	if is_instance_valid(journey_context): journey_context.measurement_recorded()
 	preload("res://src/ui/ui_cue.gd").play(self, &"run")
 	latest_official_traces.clear()
 	_clear_result_rows()

@@ -240,7 +240,10 @@ func build() -> void:
 		if task == 4: make_label(text2("资产A" if asset_index == 0 else "资产B", "Asset A" if asset_index == 0 else "Asset B"),reading,14)
 		var board = preload("res://experiments/representation_region/byte_board.gd").new()
 		board.name = "ByteBoard"+str(asset_index)
-		board.block_selected.connect(func(index: int) -> void: selected_block = index; refresh_plan())
+		board.block_selected.connect(func(index: int) -> void:
+			selected_block = index
+			refresh_plan()
+			blocks.ensure_cursor_is_visible())
 		if asset_index == 0:
 			editor.add_child(board); editor.move_child(board,0)
 		else: reading.add_child(board)

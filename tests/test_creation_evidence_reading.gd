@@ -29,6 +29,16 @@ func run() -> void:
 		scene.set_evidence_expanded(false); await settle()
 		check(scene.signal_area.visible and scene.signal_view.cursor == 4 and scene.signal_view.selected == 4, "Returning to signal preserves position")
 		scene.change_task(1); await settle()
+		var source := scene.find_child("Source",true,false) as OptionButton
+		source.select(2); source.item_selected.emit(2)
+		scene.transport("predictive")
+		var records: Array = scene.records.duplicate(true)
+		var measured: String = scene.measured_summary.text
+		source.select(0); source.item_selected.emit(0)
+		check(scene.latest.is_empty() and scene.signal_view.lanes[0].size() == 1536 and scene.signal_view.lanes[2].is_empty(),"New source has no decoded output before sending")
+		check(scene.measured_summary.text != measured and scene.measured_summary.text == scene.live_measurement_text() and scene.costs.text == scene.measurement_text(),"Changing source clears both old transport measurements")
+		check(scene.records == records,"Changing source preserves earlier measurements under their original conditions")
+		source.select(2); source.item_selected.emit(2)
 		scene.compare_transport(); await settle()
 		check(scene.evidence_expanded and scene.cost_comparison_page.size.y>=300, "New paired comparison opens expanded ledger")
 		check(scene.cost_comparison_page.get_global_rect().encloses(scene.cost_comparison_view.get_global_rect()), "Cycle and packet bars are visible together without scrolling")

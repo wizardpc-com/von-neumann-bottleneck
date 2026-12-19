@@ -46,6 +46,14 @@ func run() -> void:
 		check(intro.size.x <= 1280 and intro.size.y <= 720,"Reopenable briefing fits minimum window")
 		check(intro.get_node("BriefingPages").size.x <= 700,"Briefing uses bounded pages")
 		intro.hide()
+	scene.state_replay.find_child("StateEnd",true,false).pressed.emit()
+	scene.evidence_tabs.current_tab = 1
+	for frame: int in 4: await process_frame
+	var final_event: TreeItem = scene.tree.get_selected()
+	var hit_final: bool = false
+	for y: int in range(0,int(scene.tree.size.y),4):
+		if scene.tree.get_item_at_position(Vector2(16,y)) == final_event: hit_final = true; break
+	check(final_event != null and final_event.get_index() == measured.events.size()-1 and hit_final,"Opening Events after State End exposes the final measured row")
 	scene.run_current(); await process_frame
 	check(scene.state_replay.current_source_index == 0,"New measurement starts at its own initial event")
 	scene.select_run(0); await process_frame

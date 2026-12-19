@@ -20,6 +20,17 @@ func _run() -> void:
 		await process_frame
 		_assert(JSON.stringify(host.board) == original and host.hint_level==1, "H1 must remain separate from player topology.")
 		host.hint_overlay.queue_free();host.hint_overlay=null
+		if id == "arrival":
+			host.editor.text = "fetch A 0\nconsume A"
+			host._run_official()
+			_assert(host.trace.metrics.error == "not_ready" and host.trace.metrics.total_cycles == 0 and host.trace.metrics.transfer_busy == 0, "Immediate consumption stops before any transfer time elapses.")
+			_assert(host.timeline.selected_cycle == 0, "A first run stopped at cycle zero still has a timeline cursor.")
+			var transfer_row: String = host.events.get_item_text(1).strip_edges()
+			_assert(transfer_row.begins_with("0 → 0 ") and transfer_row.contains("6") and host.trace.events[1].duration == 6, "The interrupted transfer displays its observed interval and preserves the planned end.")
+			host.editor.text = "fetch A 0\nwork 4\nconsume A"
+			host._run_official()
+			transfer_row = host.events.get_item_text(1).strip_edges()
+			_assert(host.trace.metrics.error == "not_ready" and host.trace.metrics.transfer_busy == 4 and transfer_row.begins_with("0 → 4 ") and transfer_row.contains("6"), "Four elapsed cycles of a six-cycle transfer are distinct from completion.")
 		var answer: Dictionary = Catalog.reference_solution(id)
 		host.board = answer.board.duplicate(true)
 		host._render_board(host.graph,host.board,false)
@@ -40,6 +51,12 @@ func _run() -> void:
 		var signature: String = host.trace.canonical_signature()
 		host.scrub.value = 0
 		_assert(signature==host.trace.canonical_signature(), "Timeline seeking must never recompute or change simulation.")
+		if id == "backpressure":
+			host.editor.text += "\n# draft"
+			host._changed(false)
+			var draft_notice: String = host.journey_context.evidence_label.text
+			host._select_run(1)
+			_assert(host.case_select.selected == 1 and host.trace_stale and host.journey_context.evidence_label.text == draft_notice, "Inspecting another recorded case cannot mark an edited draft as measured.")
 		if id=="buffers":
 			var old_board: Dictionary = host.board.duplicate(true)
 			var original_wire: Array = host.board.wires[0]

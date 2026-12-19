@@ -879,8 +879,6 @@ func _open_core_review() -> void:
 	get_tree().call_deferred("change_scene_to_file","res://src/ui/prototype_hub.tscn")
 
 func _select_run(index: int) -> void:
-	_refresh_journey_context()
-	if is_instance_valid(journey_context): journey_context.measurement_recorded()
 	if index < 0 or index >= runs.size(): return
 	case_select.select(index)
 	trace = runs[index]
@@ -893,6 +891,7 @@ func _select_run(index: int) -> void:
 	timeline.queue_redraw()
 	scrub.max_value = int(trace.metrics.total_cycles)
 	scrub.value = scrub.max_value
+	timeline.selected_cycle = int(scrub.value)
 	_show_cycle(int(scrub.value))
 	var task: Dictionary = Catalog.cases(level)[index]
 	metrics.add_theme_color_override("font_color", GREEN if trace.passed and int(trace.metrics.total_cycles) <= int(task.target) else GOLD)
@@ -926,7 +925,11 @@ func _select_run(index: int) -> void:
 		var description: String = _t("event."+String(event.kind))
 		if event.kind == &"error": description = _t("error."+String(event.details.code))
 		var batch: int = int(event.details.get("batch",-1))
-		events.add_item("%3d → %-3d  %s  %s → %s  %s" % [event.cycle,event.cycle+event.duration,description,event.source_device,event.target_device,"#"+str(batch) if batch>=0 else ""])
+		var planned_end: int = event.cycle + event.duration
+		var observed_end: int = mini(planned_end, int(trace.metrics.total_cycles))
+		if observed_end < planned_end:
+			description += (" (interrupted, planned end %d)" if Localization.current_locale() == "en" else "（中断，原定结束于 %d）") % planned_end
+		events.add_item("%3d → %-3d  %s  %s → %s  %s" % [event.cycle,observed_end,description,event.source_device,event.target_device,"#"+str(batch) if batch>=0 else ""])
 		events.set_item_metadata(events.item_count-1,event.cycle)
 
 func _recorded_issue_is_current() -> bool:

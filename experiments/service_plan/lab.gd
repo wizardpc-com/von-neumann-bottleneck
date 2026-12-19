@@ -376,6 +376,7 @@ func build() -> void:
 	evidence_tabs.tab_changed.connect(func(index: int) -> void:
 		response_chart.visible = index == 0
 		replay_row.visible = index == 0
+		if index == 1 and tree.get_selected() != null: tree.call_deferred("ensure_cursor_is_visible")
 		if index != 0: evidence_tabs.tabs_visible = true)
 	response_chart.playback_changed.connect(func(value: bool) -> void: response_play.text = tr2("暂停回放", "Pause replay") if value else tr2("回放首响应顺序", "Replay first responses"))
 	event_source = label("",event_panel,13)

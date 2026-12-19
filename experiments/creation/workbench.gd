@@ -654,9 +654,12 @@ func _build_machine(parent: Node) -> void:
 	label(text2("顺序执行：学习 / 编码 / 搬运 / 解码或预测 / 输出。固定请求费用和缓存命中来自同一公开模型。","Sequential execution: learn / encode / move / decode or predict / output. Request overhead and cache hits use the same public model."),parent,12)
 	_choice(parent,text2("压缩端公开原文","Public compression source"),"Source",[text2("规律与四处例外 · 1536项","Pattern + four exceptions · 1536"),text2("近随机 · 1536项","Near-random · 1536"),text2("短片段 · 12项","Short passage · 12")],source_kind,func(index: int) -> void:
 		source_kind = index
-		latest = {}
-		refresh_tracks()
-		refresh_cost_comparison()
+		if latest.get("kind","") == "transport" or (task < 3 and latest.get("kind","") in ["","training"]):
+			latest = {}
+			refresh()
+			refresh_tracks()
+		else:
+			refresh_cost_comparison()
 		set_status(text2("原文已改变；旧实测仍按原条件保留。","Source changed; prior measurements retain their original conditions.")))
 	label(text2("这是新三章的有界执行层。旧电路与旧成绩保留，新层周期不与旧模拟排名。","This is the bounded execution layer for these chapters. Original circuits and records remain; cycles are not ranked across different simulators."),parent,12)
 
@@ -1526,6 +1529,10 @@ func refresh_tracks(preserve_focus: bool = false) -> void:
 	_refresh_creation_comparison()
 	_sync_button_focus()
 	var kind: String = str(latest.get("kind",""))
+	if kind in ["snapshot","replay"]:
+		playing = false
+		playback_elapsed = 0
+		play_button.text = text2("播放","Play")
 	# Learning has no new output cells. Keep the detached observation anchor until
 	# a new visible run can revisit it; never predict a future cell to fill it in.
 	if kind == "training" and not observation_anchor.is_empty():
@@ -1551,6 +1558,8 @@ func refresh_tracks(preserve_focus: bool = false) -> void:
 			guesses.append(int(pending.symbol))
 		tracks = [prefix,guesses,prefix]
 		captions = [text2("已揭晓真值 · 下一格仍封住","Revealed truth · next cell remains sealed"),text2("已提交预测 · ? 是起始上下文","Committed predictions · ? marks initial context"),text2("揭晓后修正 · 下划线是失配","Corrections after reveal · underline = mismatch")]
+		if session.prediction.get("finished",false):
+			captions[0] = text2("真值已全部揭晓","All truth cells revealed")
 	elif kind in ["generation","snapshot","replay"]:
 		var output: Array = latest.get("output",[])
 		var initial: Array = [] if _unsupported_saved_recipe() else latest.get("recipe",latest.get("work",{}).get("recipe",{})).get("initial",[])

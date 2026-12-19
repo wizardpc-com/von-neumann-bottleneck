@@ -9045,6 +9045,7 @@ func _step_playback() -> void:
 		playback_index = 0
 	_show_playback_batch(playback_batches[playback_index], 1.0)
 	playback_index += 1
+	playback_elapsed = 0.0
 	if playback_index >= playback_batches.size():
 		_finish_playback()
 	else:

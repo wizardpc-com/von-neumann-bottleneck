@@ -1941,6 +1941,10 @@ func _load_strategy(source: String, strategy_name: String) -> void:
 
 
 func _on_program_changed() -> void:
+	# CodeEdit moves a line's background with its text when rows shift.
+	if highlighted_source_line > 0:
+		for line: int in editor.get_line_count():
+			editor.set_line_background_color(line, Color.TRANSPARENT)
 	program_dirty = editor.text != applied_program_source
 	_invalidate_current_run(_t(&"locality.status.program_changed"))
 	_validate_program_editor()
@@ -2255,7 +2259,6 @@ func _block_choice_name(lines: int, passes: int = 0) -> String:
 
 
 func _run_simulation(test_name: String) -> void:
-	if is_instance_valid(journey_context): journey_context.measurement_recorded()
 	if test_name!="Official Test Set": PlaytestData.record_action(&"chapter_2",current_level_id,&"debug_run_request")
 	if current_level_id.is_empty():
 		_set_status(_t(&"chapter2.status.select_level_first"), WARNING)
@@ -2288,6 +2291,7 @@ func _run_simulation(test_name: String) -> void:
 		program, data, current_cache_lines, test_name,
 		current_pass_count, current_block_lines, current_bypass_cache
 	)
+	if is_instance_valid(journey_context): journey_context.measurement_recorded()
 	for index: int in hierarchy_cache_labels.size():
 		hierarchy_cache_labels[index].visible = index < current_trace.cache_capacity_lines
 	device_nodes[&"Cache"].reset_size()

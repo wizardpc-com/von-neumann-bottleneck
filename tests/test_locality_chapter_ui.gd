@@ -493,6 +493,8 @@ func _additional_result_checks(scene: PackedScene) -> void:
 	main.call("_run_simulation", "Debug Data")
 	_assert_debug_result(main)
 	var edits: Dictionary = {"signals":0}
+	main.call("_highlight_source_line", 2)
+	_assert(not main.editor.get_line_background_color(1).is_equal_approx(Color.TRANSPARENT), "An observed source line is marked before the insertion.")
 	main.editor.text_changed.connect(func() -> void: edits.signals += 1)
 	main.editor.set_caret_line(0)
 	main.editor.set_caret_column(0)
@@ -500,6 +502,12 @@ func _additional_result_checks(scene: PackedScene) -> void:
 	await process_frame
 	_assert(int(edits.signals) > 0 and main.program_dirty, "The actual CodeEdit insertion emits its editing signal and leaves an unapplied draft.")
 	_assert(main.current_trace == null and not main.result_trace_button.visible, "Even an unapplied draft invalidates the current result and its event action.")
+	for line: int in main.editor.get_line_count():
+		_assert(main.editor.get_line_background_color(line).is_equal_approx(Color.TRANSPARENT), "No shifted source highlight survives draft insertion on line %d." % line)
+	var draft_notice: String = main.journey_context.evidence_label.text
+	for dataset: String in ["Debug Data", "Official Test Set"]:
+		main.call("_run_simulation", dataset)
+		_assert(main.current_trace == null and main.journey_context.evidence_label.text == draft_notice, "Blocked %s preserves the draft warning until a measurement exists." % dataset)
 	var before: String = _inspection_authority(main)
 	main.call("_inspect_result_trace")
 	_assert(_inspection_authority(main) == before and main.current_trace == null, "An old signal after draft invalidation is a protected no-op, not a replay from history.")

@@ -97,5 +97,6 @@ func choose(mode: String) -> void:
 	if is_instance_valid(previous_focus): previous_focus.grab_focus()
 
 func _input(event: InputEvent) -> void:
-	if is_instance_valid(overlay) and overlay.visible and event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+	if not is_instance_valid(overlay) or not overlay.visible or PlaytestData._feedback_visible: return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
 		choose("local"); get_viewport().set_input_as_handled()

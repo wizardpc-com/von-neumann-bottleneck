@@ -6556,6 +6556,9 @@ msgstr "Workspace restored · run to check."
 msgid "save.failure.title"
 msgstr "Could not save"
 
+msgid "save.failure.changed"
+msgstr "The save on disk has changed. Export your current progress before reopening the game to keep both versions."
+
 msgid "save.failure.body"
 msgstr "Your latest changes are still in memory. Keep playing, export a recovery file to another location, or choose to quit without saving."
 

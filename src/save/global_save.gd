@@ -38,6 +38,8 @@ var last_warning: String = ""
 var disk_write_allowed: bool = true
 var loaded_save: bool = false
 var _loaded_from_backup: bool = false
+var _observed_files: Dictionary = {}
+var _saved_game: Dictionary = {}
 var _suspend_saves: bool = false
 var _signals_bound: bool = false
 var _legacy_signatures: bool = false
@@ -85,6 +87,8 @@ func _notification(what: int) -> void:
 func configure_for_test(p_storage_path: String, p_workbench_storage_path: String) -> void:
 	storage_path = p_storage_path
 	workbench_storage_path = p_workbench_storage_path
+	_observed_files.clear()
+	_saved_game.clear()
 	last_error = ""
 	last_warning = ""
 	disk_write_allowed = true
@@ -99,6 +103,8 @@ func configure_for_test(p_storage_path: String, p_workbench_storage_path: String
 
 func load_game() -> bool:
 	_suspend_saves = true
+	_observed_files = _disk_revision()
+	_saved_game.clear()
 	last_error = ""
 	last_warning = ""
 	disk_write_allowed = true
@@ -110,6 +116,7 @@ func load_game() -> bool:
 	_reset_game_domains()
 	var result: Dictionary = _read_save(storage_path)
 	var status: StringName = StringName(result.get("status", &"corrupt"))
+	if status == &"unreadable": return _recovery_failed(result.error)
 	if status == &"unknown_schema":
 		last_error = String(result.get("error", "Unsupported future save schema."))
 		disk_write_allowed = false
@@ -119,10 +126,12 @@ func load_game() -> bool:
 	if status in [&"missing", &"corrupt"]:
 		var backup_result: Dictionary = _read_save(storage_path + BACKUP_SUFFIX)
 		var backup_status: StringName = StringName(backup_result.get("status", &"corrupt"))
+		if backup_status == &"unreadable": return _recovery_failed(backup_result.error)
 		if status == &"missing" and FileAccess.file_exists(storage_path + TEMP_SUFFIX):
 			# A crash between the rotation and install renames leaves no primary.
 			# Keep both originals before a normal save can reuse the temporary path.
 			var temporary := _read_save(storage_path + TEMP_SUFFIX)
+			if temporary.status == &"unreadable": return _recovery_failed(temporary.error)
 			if temporary.status == &"unknown_schema" or backup_status == &"unknown_schema":
 				_recovery_failed("Unsupported interrupted global save version.")
 				recovery_notice = &"save.recovery.newer"
@@ -171,6 +180,9 @@ func load_game() -> bool:
 	if not workbenches.migration_backup_path.is_empty():
 		recovery_details += workbenches.migration_backup_path + "\n"
 	_apply_save(snapshot)
+	# Recovered and migrated files still need to be installed on the next write.
+	if status == &"ok" and not _legacy_signatures:
+		_saved_game = _save_snapshot().game.duplicate(true)
 	loaded_save = true
 	_suspend_saves = false
 	if _legacy_signatures:
@@ -224,7 +236,6 @@ func save_game(force: bool = false) -> bool:
 	return success
 
 func _save_game_impl(force: bool = false) -> bool:
-	if not _writer_compatible(): return false
 	for name: StringName in [&"SystemChapter",&"LocalityChapter"]:
 		var chapter: Node=_autoload(name)
 		if chapter==null: continue
@@ -236,16 +247,27 @@ func _save_game_impl(force: bool = false) -> bool:
 		return true
 	if not disk_write_allowed:
 		return false
+	var snapshot := _save_snapshot()
+	# Repeated close and flush notifications must not rotate a useful backup away.
+	if not force and snapshot.game == _saved_game:
+		last_error = ""
+		return _writer_compatible(false)
 	if not force and not has_resume_progress() and not _has_saved_overlap_drafts():
+		# A second idle window may still have the empty profile it opened.
+		if not loaded_save: return true
+		if not _writer_compatible(): return false
 		var removal_errors: Array[String] = []
 		for path: String in [storage_path, storage_path + TEMP_SUFFIX, storage_path + BACKUP_SUFFIX]:
 			var remove_error: String = _remove_file(path)
 			if not remove_error.is_empty():
 				removal_errors.append(remove_error)
 		last_error = ", ".join(removal_errors)
-		loaded_save = false
+		if removal_errors.is_empty():
+			loaded_save = false
+			_saved_game.clear()
+			_observed_files = _disk_revision()
 		return removal_errors.is_empty()
-	var success: bool = _write_save(_save_snapshot())
+	var success: bool = _write_save(snapshot)
 	if success:
 		loaded_save = true
 	return success
@@ -275,12 +297,27 @@ func continue_scene_path() -> String:
 	var recent: bool = navigation!=null and not navigation.last_visited_task.is_empty()
 	return "res://src/campaign/task_tree.tscn" if has_resume_progress() or _has_saved_overlap_drafts() or recent else ""
 
-func _writer_compatible() -> bool:
+func _disk_revision() -> Dictionary:
+	# Compare bytes, since two windows can save within the same timestamp.
+	var files := {}
 	for path: String in [storage_path, storage_path + BACKUP_SUFFIX, storage_path + TEMP_SUFFIX]:
-		if _read_save(path).get("status")==&"unknown_schema":
+		files[path] = FileAccess.get_sha256(path) if FileAccess.file_exists(path) else null
+	return files
+
+
+func _writer_compatible(will_write: bool = true) -> bool:
+	for path: String in [storage_path, storage_path + BACKUP_SUFFIX, storage_path + TEMP_SUFFIX]:
+		var file := _read_save(path)
+		if file.status == &"unreadable":
+			last_error = file.error
+			return false
+		if file.status == &"unknown_schema":
 			disk_write_allowed=false
 			last_error="A newer or unknown save requires a compatible game version. Writing is disabled."
 			return false
+	if will_write and not _observed_files.is_empty() and _observed_files != _disk_revision():
+		last_error = _autoload(&"Localization").text(&"save.failure.changed")
+		return false
 	return true
 
 
@@ -301,6 +338,8 @@ func start_new_game(clear_game_workbenches: bool) -> Dictionary:
 		last_error = ", ".join(removal_errors)
 		_suspend_saves = false
 		return {"ok": false, "workbenches_cleared": false, "error": last_error}
+	_observed_files = _disk_revision()
+	_saved_game.clear()
 	var workbenches_cleared: bool = not clear_game_workbenches
 	var workbench_error: String = ""
 	if clear_game_workbenches:
@@ -654,9 +693,12 @@ func _read_save(path: String) -> Dictionary:
 		return {"status": &"missing"}
 	var file := FileAccess.open(absolute_path, FileAccess.READ)
 	if file == null:
-		return {"status": &"corrupt", "error": "Could not open global save."}
+		return {"status": &"unreadable", "error": "Could not open global save."}
+	var contents := file.get_as_text()
+	if file.get_error() not in [OK, ERR_FILE_EOF]:
+		return {"status": &"unreadable", "error": "Could not read global save."}
 	var parser := JSON.new()
-	if parser.parse(file.get_as_text()) != OK:
+	if parser.parse(contents) != OK:
 		return {"status": &"corrupt", "error": "Global save contains invalid JSON."}
 	var parsed: Variant = parser.data
 	if not parsed is Dictionary:
@@ -724,39 +766,56 @@ func _write_save(snapshot: Dictionary) -> bool:
 	if file == null:
 		last_error = "Could not create the temporary global save."
 		return false
-	file.store_string(JSON.stringify(snapshot, "\t", false, true))
+	var encoded := JSON.stringify(snapshot, "\t", false, true)
+	file.store_string(encoded)
 	file.flush()
 	var write_error: Error=file.get_error()
 	file.close()
 	if write_error != OK:
 		last_error="Writing the temporary global save failed: " + error_string(write_error)
+		if _remove_file(temporary).is_empty(): _observed_files[storage_path + TEMP_SUFFIX] = null
+		return false
+	# Record only our own transaction's changes so an interrupted rotation is retryable.
+	if _observed_files.is_empty(): _observed_files = _disk_revision()
+	_observed_files[storage_path + TEMP_SUFFIX] = encoded.sha256_text()
+	if _disk_revision() != _observed_files:
+		last_error = _autoload(&"Localization").text(&"save.failure.changed")
 		return false
 	if StringName(_read_save(temporary).get("status", &"corrupt")) != &"ok":
 		last_error = "Temporary global save validation failed."
-		_remove_file(temporary)
+		if _remove_file(temporary).is_empty(): _observed_files[storage_path + TEMP_SUFFIX] = null
 		return false
 	if _loaded_from_backup:
 		var corrupt_remove_error: String = _remove_file(target)
 		if not corrupt_remove_error.is_empty():
 			last_error = corrupt_remove_error
 			return false
+		_observed_files[storage_path] = null
 	elif FileAccess.file_exists(target):
 		var stale_backup_error: String = _remove_file(backup)
 		if not stale_backup_error.is_empty():
 			last_error = stale_backup_error
 			return false
+		_observed_files[storage_path + BACKUP_SUFFIX] = null
 		var backup_error: Error = DirAccess.rename_absolute(target, backup)
 		if backup_error != OK:
 			last_error = "Could not rotate the previous global save: %s" % error_string(backup_error)
 			return false
+		_observed_files[storage_path + BACKUP_SUFFIX] = _observed_files[storage_path]
+		_observed_files[storage_path] = null
 	var replace_error: Error = DirAccess.rename_absolute(temporary, target)
 	if replace_error != OK:
 		if not FileAccess.file_exists(target) and FileAccess.file_exists(backup):
-			DirAccess.rename_absolute(backup, target)
+			if DirAccess.rename_absolute(backup, target) == OK:
+				_observed_files[storage_path] = _observed_files[storage_path + BACKUP_SUFFIX]
+				_observed_files[storage_path + BACKUP_SUFFIX] = null
 		last_error = "Could not install the new global save: %s" % error_string(replace_error)
 		return false
 	last_error = ""
 	_loaded_from_backup = false
+	_observed_files[storage_path] = _observed_files[storage_path + TEMP_SUFFIX]
+	_observed_files[storage_path + TEMP_SUFFIX] = null
+	_saved_game = snapshot.game.duplicate(true)
 	return true
 
 
@@ -793,6 +852,7 @@ func request_quit() -> void:
 		elif owner.has_method("flush_workspace"):
 			owner.flush_workspace()
 	if save_game():
+		_suspend_saves = true
 		get_tree().quit()
 	else:
 		_show_save_failure()
@@ -817,7 +877,9 @@ func _show_save_failure() -> void:
 		_failure_dialog.add_button(_autoload(&"Localization").text(&"save.failure.export"),false,"export")
 		_failure_dialog.add_button(_autoload(&"Localization").text(&"save.failure.quit"),false,"quit")
 		_failure_dialog.custom_action.connect(func(action: StringName) -> void:
-			if action==&"quit": get_tree().quit()
+			if action==&"quit":
+				_suspend_saves = true
+				get_tree().quit()
 			elif action==&"export": _choose_rescue_path())
 	_failure_dialog.title=_autoload(&"Localization").text(&"save.failure.title")
 	_failure_dialog.dialog_text=_autoload(&"Localization").text(&"save.failure.body")+"\n\n"+last_error

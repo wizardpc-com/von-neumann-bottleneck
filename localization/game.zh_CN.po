@@ -6555,6 +6555,9 @@ msgstr "方案已恢复。草稿与已应用程序分别保留；请重新运行
 msgid "save.failure.title"
 msgstr "保存未完成"
 
+msgid "save.failure.changed"
+msgstr "磁盘上的存档已更改。为保留两边的进度，请先导出当前进度，再重新打开游戏。"
+
 msgid "save.failure.body"
 msgstr "本次修改仍在内存中，尚未写入存档。可以继续游玩、选择其他位置导出救援文件，或明确选择退出。"
 

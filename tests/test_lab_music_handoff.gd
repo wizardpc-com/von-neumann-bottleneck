@@ -79,6 +79,10 @@ func open_audio(english: bool) -> CheckButton:
 		if label.is_visible_in_tree() and label.text == help: found = true
 	check(toggle.is_visible_in_tree() and toggle.text == title and mentions_music, "Audio switch describes music in " + locale.current_locale() + ": " + title)
 	check(found and mentions_lab, "Visible ambience help includes the lab in " + locale.current_locale() + ": " + help)
+	for key: StringName in [&"system.level.cpu_speed.title", &"overlap.buffers.title"]:
+		check(help.contains(locale.text(key)), "Audio help uses the current task title " + str(key))
+	var sound := tabs.find_child("SoundEnabled", true, false) as CheckButton
+	check(sound != null and sound.text.contains("cinematic" if english else "影片"), "The Effects switch also describes movie audio")
 	return toggle
 
 
@@ -124,6 +128,10 @@ func _run() -> void:
 	check(settings.ambience_enabled and not AudioServer.is_bus_mute(bus)
 		and is_equal_approx(db_to_linear(AudioServer.get_bus_volume_db(bus)), 0.37)
 		and settings.sound_enabled == effects, "Audio controls independently enable room music at 37 percent")
+	var sound := hub.options_overlay.find_child("SoundEnabled", true, false) as CheckButton
+	var effects_bus := AudioServer.get_bus_index("Effects")
+	sound.button_pressed = false
+	check(AudioServer.is_bus_mute(effects_bus) and not AudioServer.is_bus_mute(bus), "Muting effects leaves room music enabled")
 	await silence("Enabled while Settings still covers the room")
 	hub.options_resume_button.pressed.emit()
 	await settle()
@@ -152,6 +160,7 @@ func _run() -> void:
 	movie.clip_id = &"chapter5_complete"
 	root.add_child(movie)
 	check(paused and movie.video.is_playing() and not score.can_process(), "Chapter-five playback pauses the actual room score")
+	check(movie.video.bus == &"Effects" and AudioServer.is_bus_mute(effects_bus), "The movie respects muted effects")
 	await silence("Cinematic")
 	movie.skip_button.pressed.emit()
 	check(not paused and not movie.visible, "Skip releases the movie pause")
@@ -178,6 +187,10 @@ func _run() -> void:
 		return
 	volume = hub.options_overlay.find_child("AmbienceVolume", true, false) as HSlider
 	check(toggle.button_pressed and volume != null and volume.value == 37, "Rebuilt settings preserve music and level")
+	sound = hub.options_overlay.find_child("SoundEnabled", true, false) as CheckButton
+	check(not sound.button_pressed, "Rebuilding the room keeps effects muted")
+	sound.button_pressed = true
+	check(not AudioServer.is_bus_mute(effects_bus), "The Effects switch restores the movie bus")
 	toggle.button_pressed = false
 	hub.options_resume_button.pressed.emit()
 	await settle()

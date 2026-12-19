@@ -6484,7 +6484,7 @@ msgid "settings.audio"
 msgstr "声音"
 
 msgid "settings.sound"
-msgstr "播放音效"
+msgstr "播放音效与影片声音"
 
 msgid "settings.privacy"
 msgstr "反馈与隐私"
@@ -6725,7 +6725,7 @@ msgid "settings.ambience.steady"
 msgstr "减少声音动态"
 
 msgid "settings.ambience.help"
-msgstr "在实验室、「快慢之间」和「双缓冲」中播放。音量独立，切到后台时静音。"
+msgstr "回到实验室房间后播放音乐。「快慢之间」和「交替接力」回放时播放氛围音。音量独立，切到后台时静音。"
 
 msgid "theme.opening"
 msgstr "先让一个信号到达。"

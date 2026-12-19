@@ -6485,7 +6485,7 @@ msgid "settings.audio"
 msgstr "Sound"
 
 msgid "settings.sound"
-msgstr "Play sound effects"
+msgstr "Play sound effects and cinematic audio"
 
 msgid "settings.privacy"
 msgstr "Feedback and privacy"
@@ -6726,7 +6726,7 @@ msgid "settings.ambience.steady"
 msgstr "Reduce sound dynamics"
 
 msgid "settings.ambience.help"
-msgstr "Listen in the lab, The Waiting Remains and the double-buffer task. Volume is independent. Sound stops in the background."
+msgstr "Music plays in the lab room. Hear ambience during replays of The Waiting Remains and Taking Turns. Separate volume. Muted in the background."
 
 msgid "theme.opening"
 msgstr "Start by letting a signal through."

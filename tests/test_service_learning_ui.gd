@@ -98,6 +98,15 @@ func run() -> void:
 	check(exact_witness.score.error == 0.0 and exact_witness.state.error == 0.0,"Exact accepted measurement retains zero-error evidence")
 	check(Q.text(exact_witness,1e-9,true).contains("Within limit") and not Q.text(exact_witness,1e-9,true).contains("Over limit"),"Exact success detail does not invent a quality failure")
 	check(Q.build({"error":"stream_dependency"},[]).is_empty(),"Rejected measurement cannot create quality witnesses")
+	check(not M.accepted(exact_record.metrics,0),"The same four-slot measurement fails the first contract")
+	var supports: Dictionary = scene.support_plans.duplicate(true)
+	scene.change_task(0)
+	for en: bool in [false,true]:
+		scene.english = en; scene.build()
+		var feedback: String = scene.measured_feedback(exact_record.metrics,0)
+		check(scene.task == 0 and scene.history[scene.selected_history] == exact_record,"Switching contracts retains the selected Task2 measurement")
+		check(scene.measured_verdict.text.contains("Limits unmet" if en else "未达标") and scene.measured_verdict.text.ends_with("\n"+feedback) and scene.measured_verdict.tooltip_text == feedback,"Verdict and explanation both assess the current contract")
+		check(scene.support_plans == supports and scene.next_button.disabled,"Reviewing a past success cannot earn Task1")
 	scene.queue_free(); await process_frame
 	print("PASS: test_service_learning_ui " if failures == 0 else "FAIL: test_service_learning_ui ",checks," checks, ",failures," failures")
 	quit(0 if failures == 0 else 1)

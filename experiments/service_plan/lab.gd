@@ -174,7 +174,7 @@ func mission_text() -> String:
 		return Commissions.title(commission_mode,english)+tr2(" · 可选返修委托\n24份请求与机器不变；编辑自己的方案，运行，再按委托公开规格验收。可随时回到任务3与原结尾。", " · Optional follow-up\nSame24 requests and machine. Edit your plan, measure, then check the public specification. Task3 and the original ending remain available.")
 	var common: String = tr2("4条流×6次请求；同流保序，每组输入先到、整组算完再响应。脏淘汰和最终flush必须写回。\n", "4 streams × 6 requests; preserve each stream's order. Read group inputs, compute whole group, then respond. Dirty eviction and final flush write back.\n")
 	var goals: Array[String] = [tr2("1 · 少搬状态：总≤1420周期，状态读写≤600B，峰值≤350B；分数/最终状态必须精确。", "1 · Move less state: total≤1420 cycles, state reads+writes≤600B, peak≤350B; exact scores/final states."), tr2("2 · 及时服务：总≤1420周期，每流首响应≤320周期；分数/最终状态必须精确。", "2 · Prompt service: total≤1420 cycles, every stream first response≤320; exact scores/final states."), tr2("3 · 同一服务方案：总≤1420，首响应≤320，状态读写≤320B；分数/最终状态误差≤0.02。", "3 · One service plan: total≤1420, first responses≤320, state reads+writes≤320B; score/final-state errors≤0.02.")]
-	return common + goals[task] + tr2("\n硬容量512B；decoded状态64B/流，权重64B，最大组72B/项，另计真实编码临时空间。", "\nHard512B: decoded contexts64B/stream, weights64B, largest group72B/request, plus actual encoded temporary bytes.")
+	return common + goals[task] + tr2("\n512 B 预检：权重 64 B，每槽 64 B，最大组每项 72 B。\n按所选编码的最大缓冲需求预留，运行后显示实测峰值。", "\n512 B check: 64 B for weights, 64 B per slot, 72 B per request in the largest group.\nReserve the largest buffer the formats may need. Runs show the measured peak.")
 
 func guidance_text() -> String:
 	if commission_mode == 0: return tr2("先对照各流首响应与状态重新载入事件；少驻留并不等于少搬运。", "Compare first responses and state reload events. Less residency does not guarantee less traffic.")
@@ -499,10 +499,8 @@ func refresh_verdict() -> void:
 		if commission_mode < 0:
 			measured_verdict.text += " · "+(tr2("任务%d达标方案已保留", "Task%d successful plan retained") % (task+1) if earned else tr2("尚无任务%d达标方案", "No Task%d successful plan retained") % (task+1))
 		measured_verdict.tooltip_text = Commissions.feedback(m,commission_mode,english) if commission_mode >= 0 else measured_feedback(m,task)
-	if selected_history >= 0 and selected_history < history.size():
-		var measured: Dictionary = history[selected_history].metrics
-		measured_verdict.text += "\n" + (Commissions.feedback(measured,commission_mode,english) if commission_mode >= 0 else measured_feedback(measured,int(history[selected_history].get("task",task))))
-		measured_verdict.add_theme_color_override("font_color",Color("62dca7") if Model.accepted(measured,task) else Color("f2ba70"))
+		measured_verdict.text += "\n" + measured_verdict.tooltip_text
+		measured_verdict.add_theme_color_override("font_color",Color("62dca7") if met else Color("f2ba70"))
 	var next_unavailable: bool = true
 	next_button.tooltip_text = tr2("下一步依据已保留的达标方案；只查看旧记录不会获得当前合同。请在当前任务运行达标方案。", "Next follows retained successful plans. Viewing an old record does not earn the current contract; run a qualifying plan in this task.")
 	if commission_mode >= 0:

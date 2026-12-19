@@ -81,6 +81,15 @@ func run() -> void:
 	var baseline: Dictionary = M.initial_plan(); var resident: Dictionary = baseline.duplicate(true); resident.slots = 4
 	var mixed: Dictionary = resident.duplicate(true); mixed.representations = ["rle8", "rle8", "raw64", "raw64"]
 	var all8: Dictionary = resident.duplicate(true); all8.representations = ["raw8", "raw8", "raw8", "raw8"]
+	var buffer_plan: Dictionary = grouped(2,4)
+	buffer_plan.representations = all8.representations.duplicate()
+	check(M.run(buffer_plan).metrics.peak_bytes == 490,"Two slots and four requests use 480 B plus a 10 B RAW8 record")
+	buffer_plan.representations[0] = "rle64"
+	var rejected_capacity: RefCounted = M.run(buffer_plan)
+	check(rejected_capacity.metrics.error == "scratch_limit" and rejected_capacity.events.is_empty(),"Preflight reserves 76 B for RLE64 even when stream A compresses to one run")
+	buffer_plan.groups = grouped(2,3).groups
+	var measured_capacity: RefCounted = M.run(buffer_plan)
+	check(measured_capacity.passed and measured_capacity.metrics.peak_bytes == 421,"Three requests fit: measured peak uses 408 B plus A's actual 13 B record, not the 76 B reserve")
 	var lossless: Dictionary = resident.duplicate(true); lossless.representations = ["rle64", "rle64", "raw64", "raw64"]
 	var rle64: Dictionary = resident.duplicate(true); rle64.representations = ["rle64", "rle64", "rle64", "rle64"]
 	var rle8: Dictionary = all8.duplicate(true); rle8.representations = ["rle8", "rle8", "rle8", "rle8"]
@@ -222,6 +231,8 @@ func run() -> void:
 	for locale: bool in [false, true]:
 		lab.english = locale; lab.build(); await process_frame; await process_frame
 		lab.hint_open = true; lab.refresh_mission(); await process_frame; await process_frame
+		var rules: String = lab.mission_text()
+		check(rules.contains("largest buffer" if locale else "最大缓冲") and rules.contains("measured peak" if locale else "实测峰值"),"Mission distinguishes the preflight buffer allowance from measured peak usage")
 		for node: Control in [lab.group_list,lab.run_button,lab.format_buttons[3]]:
 			check(node.get_global_rect().position.x >= 0 and node.get_global_rect().end.x <= 1280 and node.get_global_rect().end.y <= 720,"Bilingual1280x720 editor stays inside viewport")
 		for tab: int in 4:

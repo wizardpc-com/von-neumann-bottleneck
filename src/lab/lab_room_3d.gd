@@ -43,7 +43,7 @@ var _plates: Dictionary = {}
 var _chapter_lights: Array[StandardMaterial3D] = []
 var _gallery: Array = []
 var _idle_time: float = 0.0
-var _dust: GPUParticles3D
+var _dust: CPUParticles3D
 var _station_labels: Array[Label3D] = []
 var _board_viewport: SubViewport
 var _board_title: Label
@@ -1072,19 +1072,17 @@ func _setup_furnishings() -> void:
 	viewport.add_child(desk_light); desk_light.position = Vector3(-2.48,2.73,2.85)
 	desk_light.look_at(Vector3(-1.55,1.4,3.05))
 
-	_dust = GPUParticles3D.new()
+	# Four CPU motes avoid a retained GLES3 particle shader on macOS exit.
+	_dust = CPUParticles3D.new()
 	_dust.amount = 4; _dust.lifetime = 8.0; _dust.preprocess = 8.0
-	_dust.visibility_aabb = AABB(Vector3(-2,-2,-2),Vector3(4,4,4))
 	var mote := SphereMesh.new(); mote.radius = 0.008; mote.height = 0.016
 	var dust_material := StandardMaterial3D.new()
 	dust_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dust_material.albedo_color = Palette.LAB_INK_SOFT
-	mote.material = dust_material; _dust.draw_pass_1 = mote
-	var particles := ParticleProcessMaterial.new()
-	particles.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	particles.emission_box_extents = Vector3(0.9,0.5,0.4)
-	particles.gravity = Vector3(0,0.012,0)
-	particles.initial_velocity_min = 0.015; particles.initial_velocity_max = 0.03
-	_dust.process_material = particles
+	mote.material = dust_material; _dust.mesh = mote
+	_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_dust.emission_box_extents = Vector3(0.9,0.5,0.4)
+	_dust.gravity = Vector3(0,0.012,0)
+	_dust.initial_velocity_min = 0.015; _dust.initial_velocity_max = 0.03
 	_dust.emitting = not bool(ProjectSettings.get_setting("game/reduced_motion",false))
 	viewport.add_child(_dust); _dust.position = Vector3(-1.8,2.1,2.8)

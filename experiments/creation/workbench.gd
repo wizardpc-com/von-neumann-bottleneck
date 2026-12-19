@@ -81,6 +81,7 @@ var rules: Tree
 var works: ItemList
 var name_input: LineEdit
 var task_choice: OptionButton
+var arc_steps: Array[Button] = []
 var commit_button: Button
 var reveal_button: Button
 var continue_prediction_button: Button
@@ -240,15 +241,6 @@ func build() -> void:
 	margin.add_child(page)
 	var header := HBoxContainer.new()
 	page.add_child(header)
-	# Same header naming as every other chapter: 第八章 · 压缩 / 第九章 · 内容预测 / 第十章 · 创造.
-	var chapter_names: Array = [text2("压缩","Compression"),text2("内容预测","Content prediction"),text2("创造","Creation")]
-	var title: Label = label(preload("res://src/campaign/journey_naming.gd").chapter_ordinal(8 + task / 3) + " · " + str(chapter_names[clampi(task / 3,0,2)]),header,22)
-	title.clip_text = true
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	# Long enough for "Chapter 10 · Creation" without trimming.
-	title.custom_minimum_size.x = 150 if not english else 240
-	preload("res://src/ui/workbench_chrome.gd").title(title)
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_build_arc_stepper(header)
 	header.add_child(get_node("/root/PlaytestMoments").make_workbench_button())
 	button(text2("保存草稿","Save draft"),"SaveDraft",header,save_draft).disabled = not writable
@@ -260,8 +252,15 @@ func build() -> void:
 	var navigation := HBoxContainer.new()
 	navigation.add_to_group(preload("res://src/ui/workbench_chrome.gd").NAV_GROUP)
 	terminology_handbook = preload("res://src/ui/workbench_chrome.gd").add_handbook(self, header, "creation", Catalog.IDS[task])
-	header.move_child(terminology_handbook.entry_button,1)
+	header.move_child(terminology_handbook.entry_button,0)
 	page.add_child(navigation)
+	# The unit selector can share its flexible width with the full chapter title.
+	# The header needs its width for the nine steps and optional feedback button.
+	var chapter_names: Array = [text2("压缩","Compression"),text2("内容预测","Content prediction"),text2("创造","Creation")]
+	var title: Label = label(preload("res://src/campaign/journey_naming.gd").chapter_ordinal(8 + task / 3) + " · " + str(chapter_names[clampi(task / 3,0,2)]),navigation,22)
+	title.name = "ChapterTitle"
+	preload("res://src/ui/workbench_chrome.gd").title(title)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	task_choice = OptionButton.new()
 	task_choice.name = "Unit"
 	task_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -854,7 +853,7 @@ func next_step() -> Dictionary:
 		if session.data.draft.examples.is_empty(): return _step("当前没有样例；先选择至少一段公开或自己的样例。", "No example is selected; choose at least one public or custom passage.", "查看样例", "See examples", "examples")
 		return _step("样例或记忆已改，尚未学习；已学规则与旧实测保留。", "Examples or history changed; learn to apply them. Earlier rules and measurements remain.", "学习样例", "Learn examples", "train")
 	if task == 8 and not _active_creation_draft() and (not can_keep_visible_work() or visible_generation_saved()) and not journey_closing_work().is_empty():
-		return _step("作品已保存，无需再次生成。查看作品，并播放尚未看过的结尾。", "Your work is saved; no new generation is needed. View it and play the ending if not already seen.", "查看作品与结尾", "View work and ending", "finish_journey")
+		return _step("你选的光纹已保存。可以直接回看，也可以从它开始新的创作。", "The signal you chose is saved. View it now or use it to start a new work.", "查看已保存的作品", "View saved work", "finish_journey")
 	if model.is_empty():
 		if session.data.draft.examples.is_empty(): return _step("当前没有样例；先选择至少一段公开或自己的样例。", "No example is selected; choose at least one public or custom passage.", "查看样例", "See examples", "examples")
 		return _step("当前：已选样例；下一步先学习规则。", "Now: examples are selected; learn their rules first.", "学习样例", "Learn examples", "train")
@@ -863,7 +862,7 @@ func next_step() -> Dictionary:
 	var predicted: bool = str(session.get("_prediction_model")) == model_id
 	if task == 0:
 		if not restored: return _step("当前：已有规则；下一步发送预测包，确认接收端无损复原。", "Now: rules are learned; send a predictive packet for exact restoration.", "发送并复原", "Send and restore", "transport")
-		return _step("原文已无损复原；接下来保留这套规则，比较它是否真的少搬了字节。", "The source is restored exactly. Keep these rules and compare whether they actually move fewer bytes.", "继续：规则也占位置", "Next: rules take space", "next")
+		return _step("这套规则已通过无损复原验证。接下来，用同一份原文比较 RAW 和预测包的字节数。", "These rules passed the lossless check. Next, compare RAW and predictive packet sizes for the same source.", "继续：规则也占位置", "Next: rules take space", "next")
 	if task == 1:
 		if not session.data.supports.has("C2_cost"): return _step("下一步锁定当前原文、规则和机器，运行 RAW／预测包字节对照。", "Next, hold source, rules and machine fixed and compare RAW / predictive bytes.", "运行传输对照", "Compare codecs", "compare")
 		return _step("本单元对照已留证；继续查看机器条件如何改变成本。", "This comparison is recorded; continue to machine conditions.", "下一单元", "Next unit", "next")
@@ -1060,7 +1059,10 @@ func begin_prediction(kind: String) -> void:
 	connection_records.erase("prediction")
 	_remember_connection("prediction")
 	var messages: Dictionary = {"check-v2":text2("同族独立检查已开始；真值只在提交后揭晓，重复检查标为已见。","Independent family check started; truth follows commitment, repeated checks are labelled seen."),"practice-v2":text2("同族练习开始；稀少例外无法从短前缀唯一确定。","Family practice started; rare exceptions cannot be uniquely determined from short prefixes."),"check":text2("冻结检查已开始；此模型保持不变。","Frozen check started; this model remains fixed."),"practice":text2("练习开始。先提交预测，再揭晓。","Practice started. Commit a guess, then reveal."),"training":text2("这是已见训练片段回看，不能当未见表现。","This replays seen training data; it is not unseen performance."),"memorize":text2("背诵基线：只取首个训练样例的同位置，越界用A；同族检查从不同相位开始。","Position baseline reads the first training example at the same index (A beyond it); the check starts at a different phase.")}
-	set_status(str(messages.get(kind,kind)))
+	if kind in ["check","check-v2"] and session.prediction.seen:
+		set_status(text2("复测：这段光纹已有答案揭晓。本轮可比较规则，成绩不代表首次预测的表现。", "Retest: you've seen answers from this passage. Use this run to compare rules. It no longer measures first-time performance."))
+	else:
+		set_status(str(messages.get(kind,kind)))
 	refresh()
 	refresh_tracks()
 
@@ -1343,7 +1345,15 @@ func refresh() -> void:
 		var saved_id: String = str(latest.get("work",{}).get("recipe",{}).get("model_id","")).substr(0,12)
 		provenance.text += " · "+text2("保护快照 ","protected snapshot ")+str(latest.get("work",{}).get("name",""))+(" ["+saved_id+"]" if saved_id != model_id else "")
 	for i: int in Catalog.IDS.size():
-		task_choice.set_item_text(i,("✓ " if session.data.supports.has(Catalog.IDS[i]) else "")+Catalog.title(i,english))
+		var done: bool = session.data.supports.has(Catalog.IDS[i])
+		task_choice.set_item_text(i,("✓ " if done else "")+Catalog.title(i,english))
+		var chip: Button = arc_steps[i]
+		var caption: String = ("✓" if done else "") + Catalog.number(i)
+		if chip.text != caption:
+			chip.text = caption
+			if i == task: chip.add_theme_color_override("font_color",Color("111a21"))
+			elif done: chip.add_theme_color_override("font_color",Color("ffd27a"))
+			else: chip.remove_theme_color_override("font_color")
 	if commit_button != null:
 		commit_button.disabled = session.prediction.is_empty() or bool(session.prediction.get("finished",false)) or not session.prediction.get("pending",{}).is_empty()
 		reveal_button.disabled = session.prediction.get("pending",{}).is_empty()
@@ -1462,7 +1472,8 @@ func measurement_text() -> String:
 		lines.append("%s · %s · %d / %d"%[str(observed.get("kind","")),text2("已揭晓命中/总数","revealed hits/total"),int(observed.get("hits",0)),observed.get("rows",[]).size()])
 		if not observed.get("rows",[]).is_empty(): lines.append(cost_text(observed.rows[-1].cost))
 		lines.append(text2("本轮开始前，检查答案已见：","Check answers seen before this run: ")+str(observed.get("seen",false)))
-		lines.append(text2("这只统计已揭晓部分，下一格还未知。","Only revealed observations are counted; the next cell is unknown."))
+		if not observed.get("finished",false):
+			lines.append(text2("这只统计已揭晓部分，下一格还未知。","Only revealed observations are counted; the next cell is unknown."))
 	elif latest.has("cost"):
 		lines.append(text2("当前运行：","Current run: ")+cost_text(latest.cost))
 		var metrics: Dictionary = latest.get("metrics",{})
@@ -2480,6 +2491,7 @@ func _locate_connection_work(id: String) -> void:
 
 # Where this unit sits in the late arc: compression → content prediction → creation.
 func _build_arc_stepper(parent: Node) -> void:
+	arc_steps.clear()
 	var stepper := HBoxContainer.new(); stepper.name = "ArcStepper"
 	stepper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stepper.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2491,9 +2503,8 @@ func _build_arc_stepper(parent: Node) -> void:
 		# The header title already names the chapter; chip tooltips name each unit.
 		for offset: int in 3:
 			var index: int = int(group[1]) + offset
-			var done: bool = session.data.get("supports",{}).has(Catalog.IDS[index])
 			var chip := Button.new(); chip.name = "ArcStep"+str(index)
-			chip.text = ("✓" if done else "") + Catalog.number(index)
+			arc_steps.append(chip)
 			chip.tooltip_text = Catalog.title(index,english)
 			chip.custom_minimum_size = Vector2(40,28)
 			chip.add_theme_font_size_override("font_size",12)
@@ -2502,8 +2513,6 @@ func _build_arc_stepper(parent: Node) -> void:
 			chip.toggle_mode = true
 			chip.set_pressed_no_signal(index == task)
 			chip.focus_mode = Control.FOCUS_NONE
-			if index == task: chip.add_theme_color_override("font_color",Color("111a21"))
-			elif done: chip.add_theme_color_override("font_color",Color("ffd27a"))
 			var target: int = index
 			chip.pressed.connect(func() -> void: change_task(target))
 			stepper.add_child(chip)

@@ -9,10 +9,10 @@ const GOALS_ZH := [
 	"同原文、同规则盒、同传输路径，换机器比较真实成本，留下本单元证据。另可接受两份光纹配送订单：期限240000／223000周期，自选RAW或预测包按期无损送达；订单收据仅保留本次会话。",
 	"主动接到未揭晓输入并开始练习。先提交一格预测，再揭晓真值，随后完成余段；整轮结束才能用当前模型接入回灌。只显示已见前缀，揭晓不会偷偷训练。",
 	"对照最近1项与2项历史：A 后面既可能是 B 也可能是 C。重新学习后再练习，记录哪些上下文被区分，以及规则的代价。",
-	"委托：延续同族但未见的光纹。选「稳定规律与例外」样例学习，先在独立练习中调试，再用冻结规则检查未见片段。观察当前记忆分清了哪些上下文、还有哪些例外；只用已揭晓格追因。重复检查标为已见。",
+	"选「ABAC · 稳定规律与稀少例外」学习。先用同族片段练习，再固定规则，检查另一段光纹。哪些例外仍猜不准？揭晓后点选失配格，看看规则当时依据的上下文。",
 	"当前规则盒先完成一次预测包无损复原和一整轮提交／揭晓，再主动断开标准下一段，接上自己的输出。选择起始片段延续；此后没有隐藏原文或正确率。",
 	"受控设计：固定种子、起始片段、长度和机器，只改变样例、记忆或采样中的一项，再比较规则与实测输出。换种子或起始片段可自由探索，但不算设计证据。也可独立确认保存满意作品；相同输出仍是有效观察。",
-	"命名并确认一件实际输出。保存快照和完整配方；播放快照、按配方再生、继续分叉分别操作。你的选择形成结尾。"
+	"在旅程的最后，选一段你想留下的光纹，给它起名并保存。已保存的作品可以直接回看，也可以沿用它的配方另做一件。原作会保留。"
 ]
 const GOALS_EN := [
 	"Choose examples and learn a rule box, then send a predictive packet. The receiver restores from that packet only. Select a cell to trace the guess and correction. Exact restoration is sufficient evidence.",
@@ -20,10 +20,10 @@ const GOALS_EN := [
 	"Keep source, rule box and codec fixed while changing the machine to compare actual costs and earn this unit's evidence. Two extra delivery orders have 240000 / 223000-cycle deadlines; choose either lossless codec. Their receipts last for this session only.",
 	"Connect to sealed input and start practice. Commit one prediction before revealing its truth, then finish the remainder; the current model can connect to feedback only after the full round. Only the observed prefix appears, and reveal never trains secretly.",
 	"Compare one and two symbols of history: A may lead to B or C. Learn again and practise. Inspect which contexts separate and what their rules cost.",
-	"Commission: continue an unseen passage from the same signal family. Learn the stable/exception sample, tune on separate practice, then check an unseen passage with frozen rules. Inspect which contexts the current history separates and where exceptions remain; trace causes only from revealed cells. Repeated checks are labelled seen.",
+	"Learn from “ABAC · stable history, rare exceptions”. Practice on a related passage, then freeze the rules and check another. Which exceptions still trip up the rules? Select a revealed mismatch to see the context behind the guess.",
 	"First restore a predictive packet and finish a full commit/reveal round with the current rule box. Then disconnect the standard continuation, feed output back, and extend an initial passage. There is no hidden original or accuracy score.",
 	"Controlled design: fix seed, initial passage, length and machine; change exactly one of examples, history or sampling, then compare learned rules and real output. Seed/start variations are free exploration, not design evidence. Keep a chosen work independently; identical output remains a valid observation.",
-	"Name and confirm real output. Save its snapshot and full recipe. Play the snapshot, regenerate the recipe, and fork as distinct actions. Your choice forms the ending."
+	"At the end of your journey, choose a signal you want to keep. Give it a name and save it. You can revisit a saved work or use its recipe to make another. The original stays yours."
 ]
 const WORKBENCH_GOALS_ZH := [
 	"学习已选样例，发送预测包，确认原文无损复原。",
@@ -31,10 +31,10 @@ const WORKBENCH_GOALS_ZH := [
 	"同原文、规则、路径换机器形成成本证据；两份配送订单可另行挑战。",
 	"接上未见输入，开始练习；手动提交并揭晓一格，再完成余段。",
 	"只改记忆长度并重新学习；在同材料和机器上比较预测。",
-	"用同族材料练习，再以冻结规则检查未见片段。",
+	"先用同族片段练习，再固定规则检查另一段。揭晓后，点选失配格追因。",
 	"当前规则完成复原和整段预测后，接回灌并生成自己的光纹。",
 	"可做受控 A/B 对照，也可直接确认保存一件实际生成的作品。",
-	"命名并保存当前输出；之后可回看、再生或分叉受保护作品。"
+	"给你想留下的光纹命名并保存。已经保存过的作品可以直接回看。"
 ]
 const WORKBENCH_GOALS_EN := [
 	"Learn the selected examples, send a predictive packet, and restore the source exactly.",
@@ -42,10 +42,10 @@ const WORKBENCH_GOALS_EN := [
 	"Change the machine with source, rules and codec fixed for cost evidence; delivery orders are extra challenges.",
 	"Connect sealed input and start practice; commit and reveal one cell, then finish the remainder.",
 	"Change only history length and relearn; compare predictions on the same material and machine.",
-	"Practice on the signal family, then check an unseen passage with frozen rules.",
+	"Practice, then check another related passage with frozen rules. Select a revealed mismatch to explore why.",
 	"After exact restoration and a full prediction round with these rules, connect feedback and generate.",
 	"Try a controlled A/B comparison, or directly confirm and keep a real generated work.",
-	"Name and save the current output, then view, replay or fork the protected work."
+	"Name and save the signal you want to keep. You can revisit a saved work directly."
 ]
 const SAMPLE_NAMES_ZH := ["ABAC · 两步规律", "ABAD · 一个分岔", "ABCD · 四色行进", "AABB · 双拍", "ACAD · 另一条路", "ABAC · 稳定规律与稀少例外"]
 const SAMPLE_NAMES_EN := ["ABAC · two-step pattern", "ABAD · a branch", "ABCD · four-step walk", "AABB · paired beats", "ACAD · another path", "ABAC · stable history, rare exceptions"]

@@ -185,12 +185,62 @@ func check_card_layout() -> void:
 			check(not card.details.visible and not card.toggle.button_pressed, "A changed contract collapses prior context")
 	canvas.queue_free(); await settle()
 
+func stabilize_capture(dimensions: Vector2i, anchor: Control, context: String) -> void:
+	root.mode = Window.MODE_WINDOWED
+	root.content_scale_size = dimensions
+	root.size = dimensions
+	var previous := Rect2()
+	var stable: int = 0
+	for attempt: int in 60:
+		await create_timer(0.06).timeout
+		if DisplayServer.window_get_size() != dimensions:
+			DisplayServer.window_set_size(dimensions)
+			stable = 0
+			continue
+		RenderingServer.force_draw(false)
+		var frame: Image = root.get_texture().get_image()
+		var rect: Rect2 = anchor.get_global_rect()
+		var ready: bool = root.size == dimensions and root.get_visible_rect().size == Vector2(dimensions) and frame != null and frame.get_size() == dimensions
+		stable = stable+1 if ready and rect == previous else 0
+		previous = rect
+		if stable >= 3: break
+	check(stable >= 3,context+" stable window, viewport, rendered pixels and control bounds before input")
+
+func pointer(at: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT, target: Button = null) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at; motion.global_position = at
+	root.push_input(motion,true)
+	if button == MOUSE_BUTTON_LEFT: await process_frame
+	for down: bool in [true,false]:
+		if target != null:
+			var hovered: Control = root.gui_get_hovered_control()
+			check(hovered == target and target.get_global_rect().has_point(at),
+				"Detail button %s at %s, window %s, bounds %s, hovered %s" % ["press" if down else "release",at,root.size,target.get_global_rect(),hovered])
+		var event := InputEventMouseButton.new()
+		event.position = at; event.global_position = at
+		event.button_index = button; event.pressed = down
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if down and button == MOUSE_BUTTON_LEFT else 0
+		root.push_input(event,true)
+		await process_frame
+
+func read_in_scroll(item: Control, scroll: ScrollContainer, context: String) -> void:
+	for attempt: int in 100:
+		if within_clip(item) or not item.is_visible_in_tree(): break
+		var view: Rect2 = scroll.get_global_rect().intersection(root.get_visible_rect())
+		var rect: Rect2 = item.get_global_rect()
+		if rect.size.y > view.size.y + 1 or rect.end.x > view.end.x + 1: break
+		var before: int = scroll.scroll_vertical
+		await pointer(view.get_center(),MOUSE_BUTTON_WHEEL_UP if rect.position.y < view.position.y else MOUSE_BUTTON_WHEEL_DOWN)
+		if scroll.scroll_vertical == before: break
+	await settle()
+	check(within_clip(item),context+" fully readable via wheel: "+str(item.name)+" "+str(item.get_global_rect()))
+
 func capture_host_context(scene: Control) -> void:
 	if not "--full-journey-capture" in OS.get_cmdline_user_args(): return
 	check(DisplayServer.get_name() != "headless", "Host capture requires a real renderer")
 	if DisplayServer.get_name() == "headless": return
 	var card: Variant = scene.journey_context
-	var action: Control = scene.next_step_label if card.last_task.begins_with("creation/") else card.action_label
+	var action: Label = scene.next_step_label if card.last_task.begins_with("creation/") else card.action_label
 	if "--service-context-capture" in OS.get_cmdline_user_args() and not card.last_task.begins_with("service/"): return
 	if "--hardware-en-capture" in OS.get_cmdline_user_args() and (not card.english or not card.last_task.begins_with("hardware_foundations/")): return
 	if "--service-context-capture" in OS.get_cmdline_user_args():
@@ -198,18 +248,27 @@ func capture_host_context(scene: Control) -> void:
 	var domain_key: String = str(card.english) + "/" + card.last_task.get_slice("/", 0)
 	if captured_domains.has(domain_key): return
 	captured_domains[domain_key] = true
+	var domain: String = card.last_task.get_slice("/",0)
+	var folded: bool = domain in ["representation","service"]
+	var prediction: bool = domain == "prediction"
 	var ancestor: Node = card
 	while ancestor != null and ancestor != scene:
 		var parent: Node = ancestor.get_parent()
-		if parent is TabContainer: parent.current_tab = ancestor.get_index()
+		if parent is TabContainer and not prediction: parent.current_tab = ancestor.get_index()
 		if ancestor.has_method("show_instrument"):
 			ancestor.call("show_instrument"); ancestor.call("set_minimized", false)
 		ancestor = parent
 	var folder: String = "res://.godot/full-journey-context-captures"
 	check(DirAccess.make_dir_recursive_absolute(folder) == OK, "Host capture folder exists")
+	# The temporary introduction can cover the contract. Let it finish naturally.
+	for attempt: int in 200:
+		if root.get_node_or_null("YiOpening") == null: break
+		await create_timer(0.1).timeout
+	check(root.get_node_or_null("YiOpening") == null,domain_key+" opening clears before reading")
 	for dimensions: Vector2i in [Vector2i(1280,720), Vector2i(1920,1080), Vector2i(1440,900)]:
-		root.mode = Window.MODE_WINDOWED; root.size = dimensions; root.content_scale_size = dimensions
-		await settle()
+		var context: String = domain_key + " " + str(dimensions)
+		var anchor: Control = card.toggle if folded else scene.find_child("PredictionRuleTabs",true,false) if prediction else action
+		await stabilize_capture(dimensions,anchor,context)
 		if card.last_task.begins_with("chapter_1/"):
 			for button: Button in scene.instrument_open_buttons.values(): check(within_clip(button), "System instrument launcher fits after toolbar wrapping: " + button.text)
 			for panel: Control in scene.instrument_windows.values():
@@ -225,15 +284,61 @@ func capture_host_context(scene: Control) -> void:
 		var prefix: String = card.last_task.replace("/", "-") + ("-en-" if card.english else "-zh-") + "%dx%d" % [dimensions.x,dimensions.y]
 		var default_path: String = folder.path_join(prefix + "-default.png")
 		check(root.get_texture().get_image().save_png(default_path) == OK, "Actual default Mission/evidence frame captured")
-		check(within_clip(action) and within_clip(card.verify_label), "Default Mission exposes the current action and verification without scrolling: " + domain_key + " " + str(dimensions))
-		ancestor = card.get_parent()
-		while ancestor != null and ancestor != scene:
-			if ancestor is ScrollContainer: ancestor.ensure_control_visible(card.verify_label)
-			ancestor = ancestor.get_parent()
+		var reading: ScrollContainer
+		var action_path: String = folder.path_join(prefix+"-action.png") if folded or prediction else default_path
+		var located_action: String = str(action.get_global_rect())
+		var bar: TabBar
+		if folded:
+			reading = scene.find_child("EditorScroll" if domain == "representation" else "MissionReading",true,false) as ScrollContainer
+			var mission: Label = scene.mission
+			var contract: Rect2 = mission.get_global_rect()
+			if domain == "service":
+				check(mission.text.get_slice("\n",0) == scene.mission_overview_text(),context+" current service contract precedes optional hint")
+				if scene.hint_open: contract.size.y = mission.get_line_height()
+			else:
+				check(mission.text.begins_with(scene.display_order_name(str(Representation.orders(scene.task)[0].name))) and mission.text.contains(scene.goal_text(preload("res://experiments/representation_region/catalog.gd").goals(scene.task)[0])),context+" default order names its actual limits")
+			check(mission.is_visible_in_tree() and not mission.text.is_empty() and reading.get_global_rect().intersection(root.get_visible_rect()).grow(1).encloses(contract),context+" default contract is visible")
+			check(not card.details.visible and not card.toggle.button_pressed and not card.toggle.disabled and within_clip(card.toggle),context+" default task has a reachable detail button")
+			await pointer(card.toggle.get_global_rect().get_center(),MOUSE_BUTTON_LEFT,card.toggle); await settle()
+			check(card.details.is_visible_in_tree() and card.toggle.button_pressed,context+" click opens task details")
+		elif prediction:
+			var purpose := scene.find_child("TaskPurpose",true,false) as Label
+			var tabs := scene.find_child("PredictionRuleTabs",true,false) as TabContainer
+			bar = tabs.get_tab_bar()
+			reading = scene.find_child("SpecificationScroll",true,false) as ScrollContainer
+			check(within_clip(purpose) and purpose.text == scene.purpose_text() and tabs.current_tab == 0 and within_clip(bar),context+" default investigation and task tab are visible")
+			await pointer(bar.global_position + bar.get_tab_rect(1).get_center()); await settle()
+			check(tabs.current_tab == 1 and within_clip(action),context+" Task and machine opens on the action")
+		else:
+			check(within_clip(action) and within_clip(card.verify_label), "Default Mission exposes the current action and verification without scrolling: " + context)
+			if domain == "creation": check(within_clip(scene.next_step_button),context+" next action button fits")
+		if folded or prediction:
+			var expected: Dictionary = Catalog.task_context(StringName(domain),StringName(card.last_task.get_slice("/",1)),card.english)
+			check(action.text.ends_with(expected.action) and card.verify_label.text.ends_with(expected.verify),context+" action and verification match the selected task")
+			await read_in_scroll(action,reading,context)
+			located_action = str(action.get_global_rect())
+			RenderingServer.force_draw(false); await process_frame
+			check(root.get_texture().get_image().save_png(action_path) == OK,context+" action frame captured")
+			await read_in_scroll(card.verify_label,reading,context)
+		else:
+			ancestor = card.get_parent()
+			while ancestor != null and ancestor != scene:
+				if ancestor is ScrollContainer: ancestor.ensure_control_visible(card.verify_label)
+				ancestor = ancestor.get_parent()
 		await settle(); RenderingServer.force_draw(false); await process_frame
-		check(within_clip(action) and within_clip(card.verify_label), "Located host guidance remains within its actual viewport and scroll clip: " + domain_key)
+		check(within_clip(card.verify_label), "Located verification remains within its actual viewport and scroll clip: " + context)
+		if not folded and not prediction: check(within_clip(action),context+" action remains visible beside verification")
 		var path: String = folder.path_join(prefix + ".png")
 		check(root.get_texture().get_image().save_png(path) == OK, "Real Mission/evidence context captured: " + path)
+		var located_verify: String = str(card.verify_label.get_global_rect())
+		if folded:
+			if domain == "representation": await read_in_scroll(card.toggle,reading,context)
+			check(within_clip(card.toggle),context+" collapse button remains reachable")
+			await pointer(card.toggle.get_global_rect().get_center(),MOUSE_BUTTON_LEFT,card.toggle); await settle()
+			check(not card.details.visible and not card.toggle.button_pressed,context+" task details close by click")
+		elif prediction:
+			await pointer(bar.global_position + bar.get_tab_rect(0).get_center()); await settle()
+			check(bar.current_tab == 0,context+" click returns to rule editing")
 		if "--service-context-capture" in OS.get_cmdline_user_args():
 			check(within_clip(scene.response_chart), "Service first-response evidence remains within its actual scroll clip beside guidance")
 			if dimensions == Vector2i(1280,720):
@@ -244,7 +349,7 @@ func capture_host_context(scene: Control) -> void:
 					RenderingServer.force_draw(false); await process_frame
 					check(root.get_texture().get_image().save_png(folder.path_join(prefix + "-hint-tab%d.png" % tab)) == OK, "Service Hint-enabled evidence tab captured")
 				scene.evidence_tabs.current_tab = 0; await settle()
-		captures.append({"file":path,"sha256":FileAccess.get_sha256(path),"default_file":default_path,"default_sha256":FileAccess.get_sha256(default_path),"task":card.last_task,"scene":scene.scene_file_path,"locale":"en" if card.english else "zh_CN","dimensions":str(dimensions),"action_source":"existing next_step_label" if card.last_task.begins_with("creation/") else "JourneyContextCard.action_label","action_rect":str(action.get_global_rect()),"verify_rect":str(card.verify_label.get_global_rect()),"font_size":card.verify_label.get_theme_font_size("font_size")})
+		captures.append({"file":path,"sha256":FileAccess.get_sha256(path),"default_file":default_path,"default_sha256":FileAccess.get_sha256(default_path),"task":card.last_task,"scene":scene.scene_file_path,"locale":"en" if card.english else "zh_CN","dimensions":str(dimensions),"action_source":"existing next_step_label" if card.last_task.begins_with("creation/") else "JourneyContextCard.action_label","action_file":action_path,"action_sha256":FileAccess.get_sha256(action_path),"action_rect":located_action,"verify_rect":located_verify,"font_size":card.verify_label.get_theme_font_size("font_size")})
 
 func within_clip(control: Control) -> bool:
 	if not control.is_visible_in_tree(): return false

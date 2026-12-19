@@ -117,6 +117,11 @@ func exercise(locale: String) -> void:
 	var first: Dictionary = ui.session.data.works[0].duplicate(true)
 	var saved_bytes: String = FileAccess.get_file_as_string(path)
 	check_guide(saved_view_action(),"Kept result")
+	var mission := ui.find_child("Mission",true,false) as Label
+	check(mission.text.contains("revisit a saved work" if locale == "en" else "可以直接回看"),"A saved work can be revisited without saving again")
+	var expected_view: String = "View works" if locale == "en" else "查看作品"
+	if Context.full_journey(): expected_view = "View saved work" if locale == "en" else "查看已保存的作品"
+	check(ui.next_step_button.text == expected_view,"The saved-work action promises access to the work without promising a film")
 	await action("ViewKeptWork")
 	check(is_instance_valid(ui.work_focus) and ui.work_focus.work == first,"View opens the actual saved snapshot")
 	if is_instance_valid(ui.work_focus):
@@ -140,6 +145,7 @@ func exercise(locale: String) -> void:
 	await reopen_saved_profile(path,"Kept child profile")
 	check(ui.latest.get("kind","") == "snapshot","Ordinary saved-work reopen still shows its protected snapshot")
 	check_guide(saved_view_action(),"Ordinary saved-work reopen retains closure")
+	check(not ui.next_step_label.text.contains("ending" if locale == "en" else "结尾"),"Reopening a saved work never promises to replay the ending")
 	await action("ForkWork")
 	var second: Dictionary = ui.session.data.works[1].duplicate(true)
 	check(ui.session.data.parent_work == second.id and ui.session.generated.is_empty(),"Fork uses the selected protected recipe")

@@ -12,6 +12,11 @@ func guide(expected: String) -> void:
 	check(ui.next_step().action == expected,"Task %d current-model guide expected %s, actual %s" % [ui.task,expected,ui.next_step().action])
 	check(ui.next_step_button.text == ui.next_step().button,"Visible guide matches selected action")
 
+func check_completed_step(chip: Button, number: String) -> void:
+	check(is_instance_valid(chip) and chip == ui.find_child("ArcStep"+str(ui.task),true,false)
+		and chip.button_pressed and chip.text == "✓"+number
+		and ui.task_choice.get_item_text(ui.task).begins_with("✓ "),number+" marks completion on the existing selected step and unit menu")
+
 func advance(expected: String) -> void:
 	guide(expected)
 	# Do not follow an unrelated action after a regression.
@@ -52,9 +57,12 @@ func finish_round(kind: String, guided: bool = true) -> void:
 	if guided: guide("reveal")
 	await action("Reveal")
 	check(ui.session.prediction.rows.size() == 1 and ui.session.prediction.pending.is_empty(),"Reveal adds exactly one authoritative row")
+	var unknown: String = "the next cell is unknown" if ui.english else "下一格还未知"
+	check(ui.costs.text.contains(unknown),"Partial evidence retains the sealed-cell reminder")
 	if guided: guide("remainder")
 	await action("ContinuePrediction")
 	check(ui.session.prediction.finished and ui.session.prediction.rows.size() == ui.session.prediction.total,"Remainder completes the entire actual passage")
+	check(not ui.costs.text.contains(unknown),"Completed evidence has no sealed-cell reminder")
 	check(ui.session.prediction.model_id == identity and Model.identity(ui.session.data.model) == identity,"Round retains its frozen learned identity")
 	check(ui.latest.kind == "prediction" and ui.latest.recipe.model_id == identity and ui.latest.events == ui.session.prediction_evidence().events,"Displayed latest result is the current round")
 	check(str(ui.session.get("_prediction_model")) == identity,"Completed prediction authorizes only the current model")
@@ -91,6 +99,30 @@ func shot(label: String) -> void:
 	check(root.get_texture().get_image().get_size() == Vector2i(1280,720),"Capture retains actual 1280x720 pixels: "+label)
 	await capture(label)
 
+func check_workbench_bounds(stage: String) -> void:
+	# Offline test launches may omit the feedback entry present in public builds.
+	var feedback := ui.find_child("MomentFeedbackButton",true,false) as Button
+	var was_visible: bool = feedback.visible
+	feedback.show()
+	await settle()
+	var viewport: Rect2 = root.get_visible_rect()
+	var handles: Array[String] = ["TerminologyButton","MomentFeedbackButton","Quit","Unit","MoreTools","NextStepAction","SignalEvidence","ShowCPGConnection","ModeActions"]
+	if not ui.evidence_expanded:
+		handles.append_array(["SignalView","Play","PageForward","ExpandEvidence"])
+	for handle: String in handles:
+		var control := ui.find_child(handle,true,false) as Control
+		check(control != null and control.is_visible_in_tree() and viewport.encloses(control.get_global_rect()),stage+" fits "+handle+" inside the viewport with feedback visible")
+	var stepper := ui.find_child("ArcStepper",true,false) as Control
+	for i: int in 9:
+		var step := ui.find_child("ArcStep"+str(i),true,false) as Button
+		check(stepper.get_global_rect().encloses(step.get_global_rect()),stage+" keeps step "+str(i)+" inside its navigation strip")
+	var title := ui.find_child("ChapterTitle",true,false) as Label
+	check(title != null and not title.clip_text and title.size.x >= title.get_minimum_size().x,stage+" displays the full chapter title")
+	if stage == "c1-untrained": await shot(stage)
+	if not was_visible:
+		feedback.hide()
+		await settle()
+
 func exercise(locale: String) -> void:
 	root.get_node("TaskNavigation").pending = ""
 	ui = load("res://experiments/creation/workbench.tscn").instantiate()
@@ -104,8 +136,11 @@ func exercise(locale: String) -> void:
 	check(ui.writable,"Fresh isolated candidate profile is writable: "+locale)
 	ui._clear_replaced_exploration(); ui.change_task(0)
 	await settle()
+	check(ui.session.data.model.is_empty() and ui.next_step().action == "train" and not ui.evidence_expanded,"Default C1 presents the untrained signal and Learn action")
+	await check_workbench_bounds("c1-untrained")
 	await advance("train")
 	await advance("transport")
+	await check_workbench_bounds("c1-restored")
 	await advance("next")
 	check(ui.task == 1,"C1 naturally advances to C2")
 	await advance("compare")
@@ -122,7 +157,9 @@ func exercise(locale: String) -> void:
 		var prior: int = ui.transport_comparisons.size()
 		await action("MachineCondition"+str(condition))
 		check(ui.transport_comparisons.size() == prior and ui.session.data.model == learned,"Changing machine neither runs nor relearns")
+		var c3 := ui.find_child("ArcStep2",true,false) as Button
 		await action("RunCostComparison")
+		if ui.session.data.supports.has("C3_conditions"): check_completed_step(c3,"8-3")
 		check(ui.transport_comparisons.size() == prior+1,"Explicit Run records new machine comparison")
 		if ui.transport_comparisons.size() <= prior: return
 		pairs.append(ui.transport_comparisons[-1].duplicate(true))
@@ -146,8 +183,10 @@ func exercise(locale: String) -> void:
 	await advance("transport")
 	check(ui.task == 4 and str(ui.session.get("_transport_model")) == Model.identity(ui.session.data.model),"New-model restoration retains P2 and verifies current identity")
 	await advance("practice")
+	var p2 := ui.find_child("ArcStep4",true,false) as Button
 	await finish_round("practice")
 	check(ui.session.data.supports.has("P2_memory"),"P2 records comparable real rounds with different learned history")
+	check_completed_step(p2,"9-2")
 	await measurement_shot("p2-history-comparison")
 	await advance("next")
 	check(ui.task == 5,"P2 leads to P3")
@@ -159,8 +198,11 @@ func exercise(locale: String) -> void:
 	await finish_round("practice-v2")
 	await advance("family_check")
 	check(not ui.session.prediction.seen,"First family check is not labelled previously seen")
+	var p3 := ui.find_child("ArcStep5",true,false) as Button
 	await finish_round("check-v2")
 	check(ui.session.data.supports.has("P3_check"),"P3 support comes from a completed frozen check")
+	check_completed_step(p3,"9-3")
+	await check_workbench_bounds("p3-complete")
 	guide("next")
 	await action("Check")
 	check(ui.session.prediction.seen and ui.session.prediction.kind == "check-v2","Repeated explicit Check marks this round seen")

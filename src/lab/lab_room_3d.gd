@@ -468,7 +468,7 @@ func _set_hover(id: String) -> void:
 			if id != "terminal": mesh.material_overlay = _hover_material
 		hover_changed.emit(id)
 
-func _add_mesh_collision(mesh: MeshInstance3D) -> void:
+func _add_mesh_collision(mesh: MeshInstance3D, plate_region: String = "") -> void:
 	if mesh.mesh == null:
 		return
 	var id: String = ""
@@ -480,6 +480,10 @@ func _add_mesh_collision(mesh: MeshInstance3D) -> void:
 		var meshes: Array = _region_meshes.get(id, [])
 		meshes.append(mesh)
 		_region_meshes[id] = meshes
+	else:
+		# Wall plaques share the object's action, but stay outside its camera
+		# bounds. Their own triangles still respect all intervening blockers.
+		id = plate_region
 	if id.is_empty() and not _has_opaque_surface(mesh):
 		return
 	var shape := mesh.mesh.create_trimesh_shape()
@@ -616,21 +620,22 @@ func _setup_status_displays() -> void:
 		for slot in range(4):
 			var left: float = bounds.position.x + 0.22 + (slot % 2) * (bounds.size.x - 0.35) / 2.0
 			var width: float = (bounds.size.x - 0.65) / 2.0
-			var top: float = bounds.end.y - 0.38 - floorf(slot / 2.0) * 0.36
+			# Leave the lower row above the physical shelf, including its front lip.
+			var top: float = bounds.end.y - 0.30 - floorf(slot / 2.0) * 0.32
 			var cells: Array[Label3D] = []
 			for index in range(32):
-				var point := Vector3(left + 0.10 + float(index % 8) * (width - 0.2) / 7.0, top - 0.06 - floorf(float(index) / 8.0) * 0.075, front)
+				var point := Vector3(left + 0.12 + float(index % 8) * (width - 0.24) / 7.0, top - 0.055 - floorf(float(index) / 8.0) * 0.055, front)
 				var pixel := _surface_label(works_board, point, 0.0035, 28)
 				pixel.text = "■"
-				pixel.scale = Vector3(1.2,0.6,1.0)
+				pixel.scale = Vector3(1.2,0.48,1.0)
 				pixel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				cells.append(pixel)
 			_gallery.append(cells)
 			if slot == 0: _work_pixels = cells
 			for offset in [-1.0, 1.0]:
-				var rail := _box("Works | gallery rail", works_board.to_global(Vector3(left + width * 0.5, top - 0.16 + offset * 0.16, front)), Vector3(width, 0.035, 0.04), Palette.LAB_TRIM)
+				var rail := _box("Works | gallery rail", works_board.to_global(Vector3(left + width * 0.5, top - 0.14 + offset * 0.14, front)), Vector3(width, 0.02, 0.04), Palette.LAB_TRIM)
 				rail.scale = works_board.global_basis.get_scale()
-				var stile := _box("Works | gallery stile", works_board.to_global(Vector3(left + width * 0.5 + offset * width * 0.5, top - 0.16, front)), Vector3(0.035, 0.32, 0.04), Palette.LAB_TRIM)
+				var stile := _box("Works | gallery stile", works_board.to_global(Vector3(left + width * 0.5 + offset * width * 0.5, top - 0.14, front)), Vector3(0.025, 0.28, 0.04), Palette.LAB_TRIM)
 				stile.scale = works_board.global_basis.get_scale()
 	var achievements := model.find_child("Achievements | ceramic inset", true, false) as MeshInstance3D
 	if achievements != null:
@@ -837,7 +842,7 @@ func _plate_name(id: String, english: bool) -> String:
 	}
 	return names[id][1 if english else 0]
 
-func _box(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
+func _box(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color, plate_region: String = "") -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.name = mesh_name
 	var box := BoxMesh.new()
@@ -849,7 +854,7 @@ func _box(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color) 
 	instance.material_override = material
 	model.add_child(instance, true)
 	instance.global_position = point
-	_add_mesh_collision(instance)
+	_add_mesh_collision(instance, plate_region)
 	return instance
 
 func _cylinder(mesh_name: String, point: Vector3, radius: float, height: float, color: Color) -> MeshInstance3D:
@@ -952,10 +957,10 @@ func _setup_furnishings() -> void:
 		material.roughness = 0.22
 		material.emission = Color("8ed8c5"); material.emission_energy_multiplier = 0.5
 		_chapter_lights.append(material)
-		var point := Vector3(2.43 + (index % 6) * 0.39,4.86 - floorf(index / 6.0) * 0.40,-11.56)
-		var rim := _cylinder("Achievements | medal rim",point,0.175,0.045,Color("9c8356"))
+		var point := Vector3(2.43 + (index % 6) * 0.39,5.04 - floorf(index / 6.0) * 0.30,-11.56)
+		var rim := _cylinder("Achievements | medal rim",point,0.13,0.045,Color("9c8356"))
 		rim.rotation_degrees.x = 90
-		var medal := _cylinder("Achievements | chapter seal",point+Vector3(0,0,0.03),0.135,0.045,Color("344a50"))
+		var medal := _cylinder("Achievements | chapter seal",point+Vector3(0,0,0.03),0.10,0.045,Color("344a50"))
 		medal.rotation_degrees.x = 90; medal.material_override = material
 	for segment in [Vector3(-4.77,1.43,0.85),Vector3(-3.64,1.43,2.01)]:
 		var cable := _cylinder("Equipment | terminal cable",segment,0.018,2.3,Color("27353d"))
@@ -972,9 +977,9 @@ func _setup_furnishings() -> void:
 		if small: plate.rotation_degrees.x = -20
 		if id == "archive": plate.rotation_degrees.y = 90
 		var prefix: String = {"handbook":"Handbook |", "settings":"Settings |", "feedback":"Letter |"}.get(id,"Nameplate |")
-		var backing := _box(prefix + " engraved plate " + id, positions[id],Vector3(0.78 if small else 2.2,0.16 if small else 0.36,0.016),Palette.LAB_TRIM)
+		var backing := _box(prefix + " engraved plate " + id, positions[id],Vector3(0.78 if small else 2.2,0.16 if small else 0.36,0.016),Palette.LAB_TRIM,id)
 		backing.rotation = plate.rotation
-		var face := _box(prefix + " plate face " + id, positions[id] + plate.basis.z * 0.011,Vector3(0.75 if small else 2.16,0.14 if small else 0.32,0.008),Palette.LAB_WALL_TOP)
+		var face := _box(prefix + " plate face " + id, positions[id] + plate.basis.z * 0.011,Vector3(0.75 if small else 2.16,0.14 if small else 0.32,0.008),Palette.LAB_WALL_TOP,id)
 		face.rotation = plate.rotation
 		(backing.material_override as StandardMaterial3D).metallic = 0.55
 		plate.position += plate.basis.z * 0.02

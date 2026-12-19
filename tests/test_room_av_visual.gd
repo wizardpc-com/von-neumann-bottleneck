@@ -1,0 +1,153 @@
+extends SceneTree
+## Isolated real Hub. Earn tutorial progress through the controller and keep a
+## generated work through the session API. Neither case grants a chapter skip.
+const Room = preload("res://src/lab/lab_room_3d.gd")
+const Session = preload("res://experiments/creation/session.gd")
+const Files = preload("res://experiments/candidate_session/files.gd")
+const CAPTURES := "res://.godot/room-av"
+var checks: int = 0
+var failures: int = 0
+var output: Array = []
+
+func _init() -> void:
+	call_deferred("run")
+
+func check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(message)
+
+func settle(frames: int = 8) -> void:
+	for frame: int in frames:
+		await process_frame
+
+func earn_tutorial() -> void:
+	check(root.get_node("TaskNavigation").enter("hardware_foundations/tutorial"), "Open the first lesson")
+	await settle()
+	var host: Control = current_scene as Control
+	check(host != null and host.current_level_id == &"tutorial", "Tutorial controller ready")
+	if failures: return
+	if host.mission_briefing_active: host._start_building_from_briefing()
+	host._on_connection_request(&"A_IN", 0, &"NOT_1", 0)
+	host._on_connection_request(&"NOT_1", 0, &"LAMP", 0)
+	host.input_a_button.button_pressed = true
+	host._run_debug()
+	host._on_disconnection_request(&"NOT_1", 0, &"LAMP", 0)
+	host._on_connection_request(&"NOT_1", 0, &"LAMP", 0)
+	await settle()
+	check(host.completed_levels.get(&"tutorial", false), "Reconnection earned first light")
+	host._dismiss_level_completion()
+	host._save_active_workbench()
+	check(root.get_node("GlobalSave").save_game(true), "Save isolated tutorial")
+	unload_current_scene()
+	await settle()
+
+func keep_fixture() -> void:
+	var writer := Session.new()
+	check(writer.open().get("writable", false), "Open isolated Creation session")
+	writer.data.draft.length = 32
+	check(writer.train().ok and writer.transport([0, 1, 0, 2], "predictive").ok, "Train and restore packet")
+	check(writer.set_mode("predict").ok and writer.begin_prediction("practice").ok, "Start practice")
+	for step: int in 32:
+		if failures or writer.prediction.finished: break
+		check(writer.commit_prediction().ok and writer.reveal_prediction().ok, "Commit before reveal")
+	if not failures and writer.prediction.finished and writer.set_mode("generate").ok and writer.generate().ok:
+		var kept: Dictionary = writer.save_work("QA · Dawn")
+		if kept.ok: output = kept.work.output.duplicate()
+	writer.close()
+	check(output.size() == 32, "Save one complete 32-cell QA work")
+
+func observe(room: Room, dimensions: Vector2i, tag: String) -> void:
+	await physics_frame
+	var hits: Dictionary = {}
+	for id: String in room._plates:
+		var plate: Label3D = room._plates[id]
+		var point := room.camera.unproject_position(plate.global_position) * room.size / Vector2(room.viewport.size)
+		hits[id] = room._pick(point)
+		check(hits[id] == id, "Nameplate triangle opens " + id + " " + tag)
+	print("ROOM_PLATES ", tag, " ", hits)
+	if DisplayServer.get_name() == "headless": return
+	var intervals: Array[float] = []
+	var start := Time.get_ticks_usec()
+	for frame: int in 30:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		intervals.append((now - start) / 1000.0)
+		start = now
+	intervals.sort()
+	print("ROOM_FRAME ", tag, " median_ms=", intervals[15], " p95_ms=", intervals[28],
+		" draws=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		" colliders=", room._colliders.size())
+	# Keep the host pointer from selecting an object in just one of the two images.
+	room.set_physics_process(false)
+	room._set_hover("")
+	await settle(3)
+	await RenderingServer.frame_post_draw
+	var pixels := root.get_texture().get_image()
+	check(pixels.get_size() == dimensions, "Raw screenshot size " + tag + " actual " + str(pixels.get_size()))
+	if pixels.get_size() == dimensions:
+		check(pixels.save_png(CAPTURES.path_join(tag + ".png")) == OK, "Save " + tag)
+	room.set_physics_process(true)
+
+func review(stage: String, locale: String) -> void:
+	root.get_node("Localization").set_locale(locale)
+	var hub: Control = load("res://src/ui/prototype_hub.tscn").instantiate()
+	root.add_child(hub)
+	await settle(12)
+	var lab: Control = hub.laboratory
+	var room: Room = lab.room
+	lab.leave_terminal()
+	await settle(12)
+	check(room.is_visible_in_tree() and not lab.room_focus and room._interaction_enabled, "Neutral room " + stage)
+	check(room.display_state.first_light == (stage != "empty"), "First light " + stage)
+	check(room.display_state.latest_output == output, "Actual stored work " + stage)
+	var board := room.model.find_child("Works | blue graphite recess", true, false) as MeshInstance3D
+	var shelf := room.model.find_child("Works | deep shelf", true, false) as MeshInstance3D
+	var shelf_top: float = (shelf.global_transform * shelf.get_aabb()).end.y
+	for frame: Array in room._gallery:
+		var last_cell: Label3D = frame.back()
+		check(last_cell.global_position.y > shelf_top and board.get_aabb().position.y < last_cell.position.y, "Saved cells clear the shelf")
+	var panel := room.model.find_child("Achievements | ceramic inset", true, false) as MeshInstance3D
+	var backing := panel.global_transform * panel.get_aabb()
+	for rim: MeshInstance3D in room.model.find_children("Achievements | medal rim*", "MeshInstance3D", true, false):
+		var bounds := rim.global_transform * rim.get_aabb()
+		check(bounds.position.y >= backing.position.y and bounds.end.y <= backing.end.y, "Seals stay on the panel")
+	for i: int in room._work_pixels.size():
+		check(room._work_pixels[i].visible == (i < output.size()), "Only saved pixels " + stage)
+	if root.mode != Window.MODE_WINDOWED:
+		root.mode = Window.MODE_WINDOWED
+		await create_timer(0.65).timeout
+	root.min_size = Vector2i.ZERO
+	for dimensions: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 900)]:
+		root.content_scale_size = dimensions
+		root.size = dimensions
+		await settle(12)
+		if root.size != dimensions:
+			root.size = dimensions
+			await settle(12)
+		check(room.size == Vector2(dimensions), "Exact room size " + stage)
+		await observe(room, dimensions, "%s-%s-%dx%d" % [stage, locale, dimensions.x, dimensions.y])
+	hub.queue_free()
+	await settle()
+
+func run() -> void:
+	check(OS.get_user_data_dir().replace("\\", "/").contains("/VonNeumannBottleneckChecks/"), "Isolated QA only")
+	check(Files.transaction_paths(Session.default_path()).is_empty(), "Fresh Creation profile only")
+	if failures:
+		quit(1)
+		return
+	ProjectSettings.set_setting("game/reduced_motion", true)
+	ProjectSettings.set_setting("game/yi_text_speed", "instant")
+	ProjectSettings.set_setting("game/edition", "game")
+	ProjectSettings.set_setting("candidate/creation_enabled", true)
+	root.get_node("GlobalSave").configure_for_test("user://av-game.json", "user://av-workbench.json")
+	DirAccess.make_dir_recursive_absolute(CAPTURES)
+	for stage: String in ["empty", "tutorial", "work"]:
+		if stage == "tutorial": await earn_tutorial()
+		if stage == "work": keep_fixture()
+		if failures: break
+		for locale: String in ["zh_CN", "en"]:
+			await review(stage, locale)
+	print(("PASS: " if failures == 0 else "FAIL: ") + "room AV visual %d checks, %d failures" % [checks, failures])
+	quit(0 if failures == 0 else 1)

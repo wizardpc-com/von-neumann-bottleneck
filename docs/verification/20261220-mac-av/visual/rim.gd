@@ -42,6 +42,22 @@ func run() -> void:
 	if texture.get_image() == null or not await capture(room, "cloth"):
 		quit(1)
 		return
+	# Compare the real handbook arrival as well as the side inspection.
+	var side_view := room.camera.global_transform
+	var side_fov := room.camera.fov
+	room.focus_on("handbook")
+	room.set_zoom(1.0)
+	room._process(0.0)
+	await physics_frame
+	var plate: Label3D = room._plates.handbook
+	var point := room.camera.unproject_position(plate.global_position) * room.size / Vector2(room.viewport.size)
+	var hit := room._pick(point)
+	print("ROOM_RIM focus=", room.region_bounds("handbook"), " plate=", point, " hit=", hit)
+	if hit != "handbook" or not await capture(room, "focus"):
+		quit(1)
+		return
+	room.camera.global_transform = side_view
+	room.camera.fov = side_fov
 	# A second, diagnostic render maps 64 light/dark pairs around the rim.
 	# Both covers keep their actual mesh, camera and silhouette.
 	var ruler := ShaderMaterial.new()

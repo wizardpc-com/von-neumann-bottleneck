@@ -121,6 +121,16 @@ func _ready() -> void:
 			mesh.hide()
 		if mesh_name.begins_with("Achievements |") and mesh_name not in ["Achievements | sculpted wall inset", "Achievements | ceramic inset", "Achievements | unprinted plaque"]:
 			mesh.hide()
+		if mesh_name == "Reader integral wedge":
+			# The original sloped stand cut through the flat handbook. Keep
+			# its material and passive blocker, with a flush pad under the cover.
+			var pad := BoxMesh.new()
+			var desktop := 1.425
+			var book_bottom := 1.46 - 0.045 * 0.5
+			pad.size = Vector3(1.06, book_bottom - desktop, 0.68)
+			pad.material = mesh.get_active_material(0)
+			mesh.mesh = pad
+			mesh.global_transform = Transform3D(Basis.IDENTITY, Vector3(-1.71, (desktop + book_bottom) * 0.5, 3.05))
 		_add_mesh_collision(mesh)
 	_setup_furnishings()
 	_setup_status_displays()
@@ -559,7 +569,18 @@ func update_progress(stations: Array[Dictionary], completed: int, total: int, wo
 		var small: bool = id in ["handbook", "settings", "feedback"]
 		var width: float = 0.59 if small else 1.80
 		var text_width: float = DISPLAY_FONT.get_string_size(plate.text, HORIZONTAL_ALIGNMENT_LEFT, -1, plate.font_size).x
-		plate.pixel_size = minf(0.0025 if small else 0.005, width / maxf(text_width, 1.0))
+		# The book cover conceals the foot of its sign. Fit the glyphs to
+		# the exposed enamel without moving the plate or its pick surface.
+		var max_size := 0.00195 if small else 0.0045
+		plate.offset.y = 4.0
+		if id == "handbook":
+			max_size = 0.00165
+			plate.offset.y = 9.0
+		elif english and id == "settings":
+			# Leave room below the baseline for the descender of the g.
+			max_size = 0.0018
+			plate.offset.y = 8.0
+		plate.pixel_size = minf(max_size, width / maxf(text_width, 1.0))
 	var count := maxi(0, works_count)
 	var latest: Dictionary = works[-1] if count > 0 and not works.is_empty() and works[-1] is Dictionary else {}
 	var latest_name := str(latest.get("name", ""))

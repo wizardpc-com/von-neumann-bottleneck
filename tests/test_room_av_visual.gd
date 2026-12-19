@@ -131,7 +131,10 @@ func check_furnishings(room: Room) -> void:
 	var covers := room.model.find_children("Handbook | cloth cover*", "MeshInstance3D", true, false)
 	check(covers.size() == 2, "Two single-piece cloth covers")
 	var normal_count := 0
+	var bottom := AABB()
 	for cover: MeshInstance3D in covers:
+		var bounds := cover.global_transform * cover.get_aabb()
+		if not bottom.has_volume() or bounds.position.y < bottom.position.y: bottom = bounds
 		check(cover.mesh.get_surface_count() == 1, "Continuous cover surface")
 		check(cover.get_aabb().size.is_equal_approx(Vector3(1.19, 0.045, 0.84)), "Cover silhouette retained")
 		check_rim(cover.mesh)
@@ -143,6 +146,25 @@ func check_furnishings(room: Room) -> void:
 				area += -cross.y * 0.5
 		if area > 0.98 and area < 1.0: normal_count += 1
 	check(normal_count == 2, "Both upper surfaces face up without overlapping caps")
+	var stand := room.model.find_child("Reader integral wedge", true, false) as MeshInstance3D
+	var desk := room.model.find_child("Workstation | floating ceramic top", true, false) as MeshInstance3D
+	var pad := stand.global_transform * stand.get_aabb()
+	var surface := desk.global_transform * desk.get_aabb()
+	print("ROOM_BOOK desk=", surface.end.y, " pad=", pad, " cover=", bottom.position.y)
+	check(is_equal_approx(pad.position.y, surface.end.y) and is_equal_approx(pad.end.y, bottom.position.y),
+		"Handbook pad touches the desktop and underside of the book")
+	# Inset past the corner radius so even the square pad corners stay hidden.
+	check(pad.position.x >= bottom.position.x + 0.055 and pad.end.x <= bottom.end.x - 0.055
+		and pad.position.z >= bottom.position.z + 0.055 and pad.end.z <= bottom.end.z - 0.055,
+		"Stand stays inside the lower cloth cover")
+	var blocker := stand.find_children("*", "StaticBody3D", true, false).front() as StaticBody3D
+	check(blocker.collision_layer == Room.BLOCKER_LAYER and stand not in room._region_meshes.handbook,
+		"Pad remains passive and cannot enlarge the handbook focus")
+	var collision := blocker.get_child(0) as CollisionShape3D
+	var contained := true
+	for vertex: Vector3 in (collision.shape as ConcavePolygonShape3D).get_faces():
+		if not pad.grow(0.0001).has_point(collision.global_transform * vertex): contained = false
+	check(contained, "The old angled blocker cannot pierce the pages")
 	var lamp := room.model.find_child("Lamp | shade", true, false) as MeshInstance3D
 	var shade := lamp.mesh as CylinderMesh
 	var triangle := lamp.find_children("*", "CollisionShape3D", true, false).front() as CollisionShape3D
@@ -163,10 +185,10 @@ func review(stage: String, locale: String) -> void:
 	await settle(12)
 	var lab: Control = hub.laboratory
 	var room: Room = lab.room
-	if stage == "empty" and locale == "zh_CN": check_furnishings(room)
 	lab.leave_terminal()
 	await settle(12)
 	check(room.is_visible_in_tree() and not lab.room_focus and room._interaction_enabled, "Neutral room " + stage)
+	if stage == "empty" and locale == "zh_CN": check_furnishings(room)
 	check(room.display_state.first_light == (stage != "empty"), "First light " + stage)
 	check(room.display_state.latest_output == output, "Actual stored work " + stage)
 	var board := room.model.find_child("Works | blue graphite recess", true, false) as MeshInstance3D

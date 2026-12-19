@@ -15,6 +15,13 @@ func check(ok: bool, message: String) -> void:
 		failed = true
 		push_error(message)
 
+func mount(lab: Lab) -> Score:
+	var score := lab.room.get_node_or_null("RoomScore") as Score
+	if score == null:
+		score = Score.new()
+		lab.room.add_child(score)
+	return score
+
 func _run() -> void:
 	if not OS.get_user_data_dir().replace("\\", "/").contains("VonNeumannBottleneckChecks/") or DisplayServer.get_name() == "headless":
 		quit(1)
@@ -28,8 +35,7 @@ func _run() -> void:
 	current_scene = hub
 	for i: int in 16: await process_frame
 	var lab := hub.get_node("Laboratory") as Lab
-	var score := Score.new()
-	lab.room.add_child(score)
+	var score := mount(lab)
 	var deadline := Time.get_ticks_msec() + 5000
 	while score.voices.is_empty() and Time.get_ticks_msec() < deadline:
 		await process_frame
@@ -63,8 +69,21 @@ func _run() -> void:
 	movie.queue_free()
 	await process_frame
 	check(relay != null and not relay.playing, "Stale result does not resume")
+	var was_english := lab.english
+	lab.open_terminal()
+	for i: int in 5: await process_frame
+	lab.terminal.action.emit("language")
+	for i: int in 16: await process_frame
+	check(not is_instance_valid(score), "Language reload releases the previous director")
+	hub = current_scene as Control
+	lab = hub.get_node("Laboratory") as Lab
+	check(lab.english != was_english, "Language actually changed")
+	score = mount(lab)
+	if lab.room_focus: lab.leave_terminal()
+	await create_timer(2.0).timeout
+	check(lab.room.visible and not score.voices.is_empty() and score.voices[0].playing, "New locale can start music again")
 	hub.queue_free()
 	await create_timer(0.3).timeout
 	check(not is_instance_valid(score), "Scene-owned room music released")
-	if not failed: print("PASS: live hub, settings, terminal, Chapter 5 movie fixture and skip")
+	if not failed: print("PASS: live hub, settings, terminal, Chapter 5 movie fixture, skip and locale change")
 	quit(1 if failed else 0)

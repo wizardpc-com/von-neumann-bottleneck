@@ -11,6 +11,10 @@ func check(ok: bool, message: String) -> void:
 	if not ok: failures.append(message)
 
 func _run() -> void:
+	if not OS.get_user_data_dir().replace("\\", "/").contains("VonNeumannBottleneckChecks/"):
+		push_error("Run via scripts/verify-project.py with isolated audio preferences.")
+		quit(1)
+		return
 	var fingerprints: Array[int] = []
 	for event: StringName in Relays.SCORE:
 		var stream := Relays.sample(event)

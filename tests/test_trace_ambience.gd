@@ -8,6 +8,10 @@ func _init() -> void: call_deferred("_run")
 func check(value: bool, message: String) -> void:
 	if not value: failures.append(message)
 func _run() -> void:
+	if not OS.get_user_data_dir().replace("\\", "/").contains("VonNeumannBottleneckChecks/"):
+		push_error("Run via scripts/verify-project.py with isolated audio preferences.")
+		quit(1)
+		return
 	var profile = Profile.new()
 	var events: Array = [Event.new(&"compute",0,8),Event.new(&"compute",2,4),Event.new(&"transfer",4,8),Event.new(&"compute",2,0)]
 	profile.configure(events,&"overlap",12)

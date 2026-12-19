@@ -22,6 +22,10 @@ func _save(file: String, data: PackedByteArray) -> void:
 		failures.append(file + " could not be written")
 
 func _run() -> void:
+	if not OS.get_user_data_dir().replace("\\", "/").contains("VonNeumannBottleneckChecks/"):
+		push_error("Run via scripts/verify-project.py with isolated audio preferences.")
+		quit(1)
+		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT))
 	var settings: Node = root.get_node("WindowMode")
 	settings.set_ambience(false, 0.3, false)

@@ -10,6 +10,10 @@ func check(ok: bool, message: String) -> void:
 	if not ok: failures.append(message)
 
 func _run() -> void:
+	if not OS.get_user_data_dir().replace("\\", "/").contains("VonNeumannBottleneckChecks/"):
+		push_error("Run via scripts/verify-project.py with isolated audio preferences.")
+		quit(1)
+		return
 	var note := load("res://assets/audio/ceramic-d4.wav") as AudioStreamWAV
 	check(note != null and is_equal_approx(note.get_length(), 4.0), "Original four-second note is available")
 	var settings: Node = root.get_node("WindowMode")

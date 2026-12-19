@@ -138,6 +138,7 @@ var clock_period_control: SpinBox
 var mode_selector: GameModeSelectorType
 var fullscreen_button: FullscreenButtonType
 var trace_progress: ProgressBar
+var playback_footer: MarginContainer
 var official_run_button: Button
 var debug_run_button: Button
 var result_label: Label
@@ -204,6 +205,11 @@ func _ready() -> void:
 	_build_interface()
 	terminology_handbook = TerminologyHandbookType.new()
 	add_child(terminology_handbook)
+	var handbook_button: Button = terminology_handbook.entry_button
+	var reserve_handbook := func() -> void:
+		playback_footer.add_theme_constant_override("margin_right", ceili(handbook_button.size.x))
+	handbook_button.resized.connect(reserve_handbook)
+	reserve_handbook.call()
 	LocalityChapter.progression_changed.connect(_on_chapter_progression_changed)
 	GameMode.mode_changed.connect(_on_game_mode_changed)
 	_show_chapter_map()
@@ -1040,7 +1046,12 @@ func _build_profiler_instrument() -> Control:
 	profiler_tree.set_column_title(0, _t(&"profiler.column.evidence"))
 	profiler_tree.set_column_title(1, _t(&"profiler.column.value"))
 	profiler_tree.set_column_expand(0, true)
-	profiler_tree.set_column_custom_minimum_width(1, 100)
+	profiler_tree.set_column_expand(1, false)
+	var value_font: Font = get_theme_font("font", "Tree")
+	var block_width: float = value_font.get_string_size(
+		_t(&"chapter2.profiler.tree.data_block", [0]), HORIZONTAL_ALIGNMENT_LEFT, -1, get_theme_font_size("font_size", "Tree")
+	).x
+	profiler_tree.set_column_custom_minimum_width(1, maxi(100, ceili(block_width) + 12))
 	profiler_tree.hide_root = true
 	profiler_tree.custom_minimum_size.y = 245.0
 	profiler_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1141,11 +1152,16 @@ func _build_playback_panel() -> Control:
 	run_summary_label.add_theme_color_override("font_color", ACCENT)
 	run_summary_label.hide()
 	content.add_child(run_summary_label)
+	# The handbook shares the lower right corner with the caption and progress bar.
+	playback_footer = MarginContainer.new()
+	content.add_child(playback_footer)
+	var footer_rows := VBoxContainer.new()
+	playback_footer.add_child(footer_rows)
 	playback_label = Label.new()
 	playback_label.text = _t(&"trace.playback.empty")
 	playback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	playback_label.add_theme_color_override("font_color", MUTED)
-	content.add_child(playback_label)
+	footer_rows.add_child(playback_label)
 	trace_progress = ProgressBar.new()
 	trace_progress.min_value = 0.0
 	trace_progress.max_value = 100.0
@@ -1154,7 +1170,7 @@ func _build_playback_panel() -> Control:
 	trace_progress.custom_minimum_size.y = 9.0
 	trace_progress.add_theme_stylebox_override("background", _stylebox(Color("0b111d"), 4))
 	trace_progress.add_theme_stylebox_override("fill", _stylebox(ACCENT, 4))
-	content.add_child(trace_progress)
+	footer_rows.add_child(trace_progress)
 	preload("res://src/ui/instrument_theme.gd").tool_row(controls)
 	return panel
 

@@ -490,6 +490,9 @@ func _additional_result_checks(scene: PackedScene) -> void:
 	main.call("_apply_program")
 	main.call("_run_simulation", "Official Test Set")
 	_assert(not main.current_trace.passed and main.result_label.text.begins_with(main.call("_t", &"outcome.incorrect")) and not main.result_trace_button.visible, "A valid program with incorrect output must explain output failure before any performance navigation.")
+	main.call("_open_instrument", &"profiler", true)
+	for frame: int in 4: await process_frame
+	_assert_evidence_layout(main)
 	main.call("_run_simulation", "Debug Data")
 	_assert_debug_result(main)
 	var edits: Dictionary = {"signals":0}
@@ -513,6 +516,29 @@ func _additional_result_checks(scene: PackedScene) -> void:
 	_assert(_inspection_authority(main) == before and main.current_trace == null, "An old signal after draft invalidation is a protected no-op, not a replay from history.")
 	main.queue_free()
 	await process_frame
+
+
+func _assert_evidence_layout(main: Control) -> void:
+	var entry: Button = main.terminology_handbook.entry_button
+	var bar: ProgressBar = main.trace_progress
+	_assert(_fully_visible(entry) and _fully_visible(bar) and bar.size.y >= 9.0, "Handbook and playback progress retain their full bounds.")
+	_assert(not entry.get_global_rect().intersects(bar.get_global_rect()) and not entry.get_global_rect().intersects(main.playback_label.get_global_rect()), "Handbook leaves the playback caption and progress endpoint clear.")
+	var tree: Tree = main.profiler_tree
+	var font: Font = tree.get_theme_font("font")
+	var font_size: int = tree.get_theme_font_size("font_size")
+	var row := tree.get_root()
+	while row != null and row.get_metadata(0) == null:
+		row = row.get_next_in_tree()
+	_assert(row != null and tree.is_visible_in_tree(), "Profiler exposes measured event rows.")
+	if row == null: return
+	var indent: int = tree.get_theme_constant("item_margin")
+	var group_width: float = font.get_string_size(row.get_parent().get_text(0), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	_assert(tree.get_column_width(0) >= 2 * indent + group_width, "Profiler fits the fetch group heading.")
+	_assert(tree.get_column_width(1) >= font.get_string_size(row.get_text(1), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, "Profiler retains the data block or cache line value.")
+	while row != null:
+		var prefix: String = row.get_text(0).get_slice(" · A[", 0)
+		_assert(tree.get_column_width(0) >= 3 * indent + font.get_string_size(prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, "Profiler fits cycle and source line: " + prefix)
+		row = row.get_next()
 
 
 func _fully_visible(control: Control) -> bool:
@@ -575,6 +601,7 @@ func _capture_outcomes(scene: PackedScene) -> void:
 				root.push_input(mouse, true)
 				await process_frame
 			_assert(not main.playback_running and main.selected_profiler_event_index >= 0 and _inspection_authority(main) == before, "Actual pointer inspection selects an original event without completing or writing game authority.")
+			_assert_evidence_layout(main)
 			await _capture_frame(name + "-trace")
 			main.call("_open_instrument", &"test_bench", true)
 			main.result_trace_button.grab_focus()

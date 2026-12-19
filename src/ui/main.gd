@@ -895,10 +895,10 @@ func _build_program_instrument() -> Control:
 	program_explanation_label.add_theme_font_size_override("normal_font_size", 15)
 	panel.add_child(program_explanation_label)
 	# Editing and applying stay ahead of optional syntax/strategy reference.
-	panel.move_child(editor,1)
+	panel.move_child(editor,0)
+	panel.move_child(apply_program_button,1)
 	panel.move_child(program_validation_label,2)
 	panel.move_child(program_apply_label,3)
-	panel.move_child(apply_program_button,4)
 	panel.move_child(program_effect_label,5)
 	program_run_label = Label.new()
 	program_run_label.text = _t(&"program.receipt.not_executed_starter")
@@ -953,26 +953,25 @@ func _build_test_bench_instrument() -> Control:
 	result_label = Label.new()
 	result_label.text = _t(&"state.not_run")
 	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result_label.add_theme_font_size_override("font_size", 18)
+	result_label.add_theme_font_size_override("font_size", 20)
 	run_comparison_label = RichTextLabel.new()
 	run_comparison_label.bbcode_enabled = true
 	run_comparison_label.fit_content = true
 	run_comparison_label.scroll_active = false
 	run_comparison_label.add_theme_font_size_override("normal_font_size", 18)
 	run_comparison_label.hide()
-	panel.add_child(run_comparison_label)
-	panel.move_child(run_comparison_label, 0)
 	panel.add_child(result_label)
 	result_budget = preload("res://src/ui/cycle_budget_bar.gd").new()
 	result_budget.name = "CycleBudget"
 	result_budget.hide()
-	panel.add_child(result_budget)
 	result_trace_button = Button.new()
 	result_trace_button.name = "CurrentRunTraceButton"
 	result_trace_button.text = _t(&"chapter2.result.inspect_fetch")
 	result_trace_button.hide()
 	result_trace_button.pressed.connect(_inspect_result_trace)
 	panel.add_child(result_trace_button)
+	panel.add_child(run_comparison_label)
+	panel.add_child(result_budget)
 	test_evidence_button = Button.new()
 	test_evidence_button.name = "TestBenchEvidenceButton"
 	test_evidence_button.hide()
@@ -1316,7 +1315,7 @@ func _start_level(level_id: StringName) -> void:
 	_update_history_label()
 	_configure_mission()
 	_update_notebook()
-	if &"cache" in current_level.get("tools", []):
+	if &"cache" in current_level.get("tools", []) and not (level_id == &"capstone" and _capstone_decisions_locked()):
 		_open_instrument(&"cache")
 	_open_instrument(&"mission")
 
@@ -2376,6 +2375,9 @@ func _run_simulation(test_name: String) -> void:
 	result_budget.call("show_run", int(current_trace.metrics["total_cycles"]), int(current_trace.metrics.get("wait_cycles", 0)),
 		target_cycles if test_name == "Official Test Set" else 0, Localization.current_locale() == "en")
 	result_trace_button.visible = _result_trace_event_index() >= 0
+	# The measured result already includes the limit. Keep inspection above the fold.
+	test_goal_label.get_parent().move_child(test_goal_label, 2 if result_trace_button.visible else 0)
+	(result_label.get_parent().get_parent() as ScrollContainer).scroll_vertical = 0
 	var result_color: Color = BAD
 	if current_trace.passed:
 		result_color = GOOD if test_name != "Official Test Set" or current_goal_met or target_cycles <= 0 else WARNING
@@ -3488,6 +3490,7 @@ func _invalidate_current_run(reason: String) -> void:
 		cell.add_theme_stylebox_override("normal", _stylebox(PANEL_DARK, 3))
 	device_state_labels[&"Bus"].modulate = Color.WHITE
 	result_trace_button.hide()
+	test_goal_label.get_parent().move_child(test_goal_label, 0)
 	_reset_device_feedback()
 	device_state_labels[&"Profiler"].text = _t(&"state.no_trace")
 	device_state_labels[&"TestBench"].text = _t(&"state.not_run")

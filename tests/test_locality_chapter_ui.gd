@@ -315,11 +315,14 @@ func _run() -> void:
 	_assert(int(capstone_baseline.metrics["total_cycles"]) == 642 and not bool(main.get("current_goal_met")), "2-7 must start from a new unresolved workload without suggesting a solution.")
 	_assert((main.get("result_label") as Label).get_theme_color("font_color") == main.WARNING, "A correct official result over the speed target must remain a warning, distinct from completing the goal.")
 	_assert(main.result_label.text.ends_with(main.call("_t", &"chapter2.result.over_limit", [642, 145, 497])), "The unresolved capstone must colocate the measured 642 cycles, public 145-cycle limit and 497-cycle overrun.")
-	_assert_result_inspection(main)
-	await process_frame
+	# Inspect opens a second docked window and can split the original test bench.
+	for frame: int in 4: await process_frame
 	var result: Label = main.get("result_label")
 	var evidence_scroll: ScrollContainer = result.get_parent().get_parent()
 	_assert(evidence_scroll.get_global_rect().encloses(result.get_global_rect()), "The initial capstone result must show outcome, actual/expected values and time without scrolling through debug inputs.")
+	_assert(evidence_scroll.scroll_vertical == 0 and _fully_visible(main.result_trace_button), "The initial capstone inspection action is reachable at the top of the evidence scroll.")
+	_assert_result_inspection(main)
+	await process_frame
 	_assert(not catalog.call("capstone_modified_experiment_seen", locality_state.call("receipts_for", &"capstone")), "The exact authored capstone baseline must not count as the first modified experiment.")
 	var capstone_profiler: Tree = main.get("profiler_tree")
 	var raw_cycles: TreeItem = capstone_profiler.get_root().get_child(0)
@@ -583,10 +586,13 @@ func _capture_outcomes(scene: PackedScene) -> void:
 			main.call("_run_simulation", "Official Test Set")
 			main.call("_open_instrument", &"test_bench", true)
 			for frame: int in 4: await process_frame
+			var name: String = locale + "-" + str(dimensions.x) + "x" + str(dimensions.y)
+			_assert(root.get_texture().get_size() == Vector2(dimensions), name + ": the rendered viewport matches the requested capture size.")
+			var body: ScrollContainer = main.result_label.get_parent().get_parent()
+			_assert(body.scroll_vertical == 0, name + ": the first result is visible without scrolling.")
 			_assert(main.result_label.text.ends_with(main.call("_t", &"chapter2.result.over_limit", [210,145,65])), "Both locales render the original legal 210/145/+65 result.")
 			_assert(_fully_visible(main.result_label) and _fully_visible(main.result_trace_button) and _fully_visible(main.official_run_button), "Default result, cycle condition, manual evidence action and Run remain fully inside the original window and Scroll.")
 			_assert(main.result_label.get_theme_font_size("font_size") == 20, "The result keeps its original 20px native text.")
-			var name: String = locale + "-" + str(dimensions.x) + "x" + str(dimensions.y)
 			await _capture_frame(name + "-result")
 			var before: String = _inspection_authority(main)
 			var point: Vector2 = main.result_trace_button.get_global_rect().get_center()
@@ -601,6 +607,7 @@ func _capture_outcomes(scene: PackedScene) -> void:
 				root.push_input(mouse, true)
 				await process_frame
 			_assert(not main.playback_running and main.selected_profiler_event_index >= 0 and _inspection_authority(main) == before, "Actual pointer inspection selects an original event without completing or writing game authority.")
+			for frame: int in 4: await process_frame
 			_assert_evidence_layout(main)
 			await _capture_frame(name + "-trace")
 			main.call("_open_instrument", &"test_bench", true)

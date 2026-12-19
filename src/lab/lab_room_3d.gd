@@ -970,6 +970,10 @@ func _setup_furnishings() -> void:
 	# Passive equipment is outside the journey board's clickable/focus bounds.
 	for x in [-5.65,-4.60]:
 		_cylinder("Equipment | upright",Vector3(x,2.52,-0.35),0.045,2.60,Color("7f8c8c"))
+	# The rack stands beyond the desktop. Seat its plinth on a narrow
+	# ceramic pedestal, with a recessed graphite foot at floor level.
+	_rounded("Equipment | foot",Vector3(-5.125,0.06,-0.35),Vector3(0.94,0.12,0.56),Palette.LAB_INK,0.06)
+	_rounded("Equipment | pedestal",Vector3(-5.125,0.64,-0.35),Vector3(1.06,1.04,0.64),Palette.DESK_EDGE,0.08)
 	_rounded("Equipment | plinth",Vector3(-5.125,1.22,-0.35),Vector3(1.3,0.12,0.72),Color("23343d"),0.08)
 	for index in range(LabState.STATIONS.size()):
 		var y := 3.65 - index * 0.21
@@ -987,10 +991,16 @@ func _setup_furnishings() -> void:
 		rim.rotation_degrees.x = 90
 		var medal := _cylinder("Achievements | chapter seal",point+Vector3(0,0,0.03),0.10,0.045,Color("344a50"))
 		medal.rotation_degrees.x = 90; medal.material_override = material
-	for segment in [Vector3(-4.77,1.43,0.85),Vector3(-3.64,1.43,2.01)]:
-		var cable := _cylinder("Equipment | terminal cable",segment,0.018,2.3,Color("27353d"))
-		if segment.x < -4.0: cable.rotation_degrees.x = 90
-		else: cable.rotation_degrees.z = 90
+	# The lead exits the front of the rack and drops behind the desktop.
+	var socket := Vector3(-4.77, 1.22, 0.0)
+	var inlet := Vector3(-4.03, 1.35, 1.15)
+	var start := socket
+	for step: int in range(1, 7):
+		var t := step / 6.0
+		var end := socket.lerp(inlet, t) + Vector3.DOWN * (1.20 * t * (1.0 - t))
+		var cable := _cylinder("Equipment | terminal cable", start.lerp(end, 0.5), 0.021, start.distance_to(end) + 0.006, Palette.LAB_INK)
+		cable.quaternion = Quaternion(Vector3.UP, start.direction_to(end))
+		start = end
 	var positions := {"handbook":Vector3(-1.70,1.72,3.29),"settings":Vector3(3.14,1.56,3.35),"feedback":Vector3(2.06,1.52,3.55),"works":Vector3(-1.9,6.95,-11.5),"achievements":Vector3(3.4,6.12,-11.5),"archive":Vector3(-7.20,4.40,-1.85)}
 	for id: String in positions:
 		var small: bool = id in ["handbook","settings","feedback"]

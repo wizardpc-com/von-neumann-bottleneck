@@ -94,8 +94,9 @@ func run() -> void:
 	standalone.queue_free(); await process_frame
 
 	# Exercise the real presenter rather than the observation subclass.
-	var automated: Control = Region.new()
+	var automated := Region.new()
 	automated.candidate_journey = true
+	automated.persistent_session = true
 	root.add_child(automated)
 	for task: int in 5:
 		automated.change_task(task); automated.edit_plan(solutions[task]); automated.run_current()
@@ -108,6 +109,61 @@ func run() -> void:
 	automated._present_chapter5_cinematic()
 	check(get_nodes_in_group("cinematic_playback").is_empty() and history_bytes() == before, "Test mode does not present or consume chapter5 cinematic history")
 	mode.set_mode(previous_mode)
-	automated.queue_free(); await process_frame
+	var review := automated.find_child("CompletedRegionReview", true, false) as Button
+	review.grab_focus()
+	preload("res://src/lab/cinematic_artifact.gd").present_representation(automated)
+	await process_frame
+	var dismiss := automated.find_child("ArtifactDismiss", true, false) as Button
+	check(dismiss != null and dismiss.has_focus(), "The chapter artifact owns keyboard focus")
+	if dismiss != null:
+		dismiss.pressed.emit()
+		await process_frame
+		check(review.has_focus(), "Closing the artifact returns focus to the chapter review action")
+	await check_movie_close(automated)
+	automated.queue_free()
+	await process_frame
+	check(not paused and get_nodes_in_group("cinematic_playback").is_empty(), "Removing the chapter releases the playback pause")
 	print(("PASS: " if failures == 0 else "FAIL: ") + "chapter5 cinematic %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
+
+func check_movie_close(scene: Region) -> void:
+	check(scene.session_dirty and scene.is_in_group("candidate_quit_owners"), "Dirty chapter owns close protection")
+	if not scene.session_dirty:
+		return
+	var movie := Cinematic.new()
+	movie.clip_id = &"chapter5_complete"
+	scene.add_child(movie)
+	await process_frame
+	check(paused and movie.video.is_playing(), "Close starts during actual chapter playback")
+	root.get_node("GlobalSave")._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	scene._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	await process_frame
+	var dialog := scene.get_node_or_null("UnsavedSessionDialog") as ConfirmationDialog
+	check(dialog != null and dialog.visible, "Window close offers the unsaved chapter decision")
+	if dialog != null and dialog.visible:
+		var cancel := dialog.get_cancel_button()
+		print("Chapter close: paused=", paused, " dialog=", dialog.can_process(), " cancel=", cancel.can_process())
+		var cancellations: Array[bool] = []
+		dialog.canceled.connect(func() -> void: cancellations.append(true))
+		await press_keep_editing(dialog)
+		check(cancellations.size() == 1 and not dialog.visible and scene.session_dirty, "Space activates Keep editing and preserves the dirty session during playback")
+		if dialog.visible and cancellations.is_empty() and paused:
+			movie.skip_button.pressed.emit()
+			await process_frame
+			await press_keep_editing(dialog)
+			print("Chapter close after skip: paused=", paused, " canceled=", cancellations.size(), " visible=", dialog.visible)
+		dialog.hide()
+
+func press_keep_editing(dialog: ConfirmationDialog) -> void:
+	var cancel := dialog.get_cancel_button()
+	cancel.grab_focus()
+	if not cancel.has_focus():
+		print("Keep editing could not receive focus")
+		return
+	for down: bool in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_SPACE
+		key.physical_keycode = KEY_SPACE
+		key.pressed = down
+		dialog.push_input(key, true)
+		await process_frame

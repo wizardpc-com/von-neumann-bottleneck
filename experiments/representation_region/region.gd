@@ -964,6 +964,8 @@ func request_leave() -> void:
 		return
 	var dialog := ConfirmationDialog.new()
 	dialog.name = "UnsavedSessionDialog"
+	# The chapter film pauses the workbench while this window owns the quit decision.
+	dialog.process_mode = Node.PROCESS_MODE_ALWAYS
 	dialog.title = text2("保存这次探索？", "Save this exploration?")
 	dialog.dialog_text = text2("草稿或对照记录有未保存的变化。", "Drafts or comparison records have unsaved changes.")
 	dialog.ok_button_text = text2("保存并离开", "Save and leave")

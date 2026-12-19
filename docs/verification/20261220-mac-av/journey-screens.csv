@@ -1,0 +1,61 @@
+﻿任务键,中文首屏,英文首屏,画面复核记录
+hardware_foundations/tutorial,双语对照,双语对照,演示指针在 A 的端口旁，灯尚未接线。短句正在逐字显示，不能按截图中的残句判漏字。
+hardware_foundations/half_adder,双语对照,双语对照,两种语言都保留四列真值与正式测试键，英文工具栏换两行。
+hardware_foundations/full_adder,双语对照,双语对照,两块半加器与或门同时出现。英文收敛信息为 1 ticks，非数字错误。
+hardware_foundations/alu,双语对照,双语对照,四个操作试用键都在，英文测试台下部输入需滚动。
+hardware_foundations/latch,双语对照,双语对照,S 为 0，R 为 1，左侧已提交状态区与运行键并存。
+hardware_foundations/register,双语对照,双语对照,D 与 LOAD 可区分，SR 模块和输出 Q 间距较紧，未见相互覆盖。
+hardware_foundations/ram,双语对照,双语对照,数据值 3 与四个位格同屏，英文下方小实验按钮更接近固定运行区。
+hardware_foundations/cpu,双语对照,双语对照,两侧工具均收起，控制、累加与读写路径可一起看。勿将隐藏的通用卡当成缺任务。
+hardware_foundations/load_store,双语对照,双语对照,初始弹出任务说明，图下方仍有接线。顶栏长提示省略，但正文有 LOAD 和 STORE 说明。
+hardware_foundations/selector,双语对照,双语对照,目标行明确 S 如何选 A 或 B，可作 J11 对照。
+hardware_foundations/selector4,双语对照和原图,双语对照和原图,目标行重复关名，英文右侧搜索提示截尾。见 J11。
+hardware_foundations/parity,双语对照和原图,双语对照和原图,两种语言目标只重复标题，中文 CHECK 为第五码，见 J11。
+hardware_foundations/delay,双语对照,双语对照,目标点出接受新输入与暂停保持，左下状态说明下滚可读。
+hardware_foundations/alarm,双语对照和原图,双语对照和原图,标题未提示 CLEAR 优先级，英文底部 1 ticks。见 J11。
+chapter_1/assembly,双语对照,双语对照,六个断开的请求、写入和返回端口分列，英文分析器和历史占第二行。
+chapter_1/cpu_speed,双语对照,双语对照和原图,英文 Eco CPU 到 Fast CPU 的比较条件和翻页键同屏。作为 J14 对照。
+chapter_1/ram_wait,双语对照和原图,双语对照和原图,英文第一屏只有翻页按钮上半截，见 J14。
+chapter_1/bus_width,双语对照,双语对照和原图,英文看得到 1 / 2 页码，翻页键在第一屏之外。见 J14。
+chapter_1/bottleneck,双语对照,双语对照,英文解释在 workload 一词处接到滚动区域，两版的验收要求均出现。
+chapter_1/read_once,双语对照,双语对照,中文可见页码和下一页，英文首屏保留请求次数限制的提示，正文需滚动。
+chapter_1/two_orders,双语对照,双语对照,任务卡明确两种订单与防止重复提交，同一页下方仍可滚动。
+chapter_2/distant_reads,双语对照,双语对照,观察任务的工作台目标与解释要求相符，作为 J1 对照。
+chapter_2/nearby_storage,双语对照和原图,双语对照和原图,任务卡先出现缓存术语，实际装置和任务不一致。见 J1。
+chapter_2/cache_failure,双语对照,双语对照,英文验收完整，A closer look 的下部靠近翻页栏。图中仍称 Nearby Storage，不能推及自然解锁。
+chapter_2/access_order,双语对照,双语对照和原图,英文验收在 and 后少一行，见 J3。程序节点同时被左侧浮窗遮住一部分，顶栏仍可开程序。
+chapter_2/working_set,双语对照,双语对照,两版都要求检查容量与取数；中文翻页键和返回按钮同时可见。
+chapter_2/blocking,双语对照,双语对照,标题行保留 145 周期限，英文任务框下方次要说明须下滚。
+chapter_2/capstone,双语对照,双语对照和原图,两侧浮窗之间还能看到近处存储和测试台，英文验收最下行可读。见 J3。
+chapter_3/arrival,双语对照,双语对照,工作四周期与总目标十周期都可读。英文底栏命令提示省略，见 J15。
+chapter_3/buffers,双语对照和原图,双语对照和原图,40 到 28 周期同时出现在顶部和任务中，英文底栏见 J15。
+chapter_3/backpressure,双语对照,双语对照,两个缓冲器同时可见，未完成上一关时复制按钮灰显并解释原因。
+chapter_3/prefetch,双语对照,双语对照,紧凑图中有受硬件管理的 Cache，两种语言均保留降至 28 周期的要求。
+chapter_3/distance,双语对照,双语对照,额外目标不重复取数在英文任务的较下方，与主目标 30 周期分开。
+chapter_3/synthesis,双语对照,双语对照,画布两端有搬运和计算器，中间空区与可自行选择路线的任务说明相符。
+chapter_4/fields,双语对照,双语对照,默认展开布局和地址视图。任务按钮在顶栏，入场提示短暂浮在地址栏上方。
+chapter_4/records,双语对照,双语对照,行中能对照记录编号与四字段，左栏保留布局保存入口。
+chapter_4/hot_cold,双语对照,双语对照,地址视图与每块记录数同时可见。下方保存项贴近窗口底部。
+chapter_4/relocation,双语对照,双语对照,查询前整理区增加订单选择，空间有限时左栏需滚动。
+chapter_4/batches,双语对照,双语对照,前三组地址完整，下一记录只露一部分。右侧有滚动区，未据此判断数据缺失。
+chapter_4/mixed,双语对照,双语对照,进入时默认直接读取原数据，可见字段归组与源数据页。
+representation/mixed_scan,双语对照和原图,双语对照,中文浮动引导压住第一行数字，见 J16。两版运行和保存按钮都可辨认。
+representation/interior_hotspots,双语对照,双语对照和原图,5-2 展示内部反复读，沿用上一任务的按钮灰显。英文单数写成 1 blocks。
+representation/dense_sparse,双语对照,双语对照,可见两类订单预算，初始图和前两项不同。英文成本区上方有空下拉框。
+representation/prepare_once,双语对照,双语对照,订单目标换行。英文保留源存储说明与上一成果按钮，运行区未被盖住。
+representation/cross_assets,双语对照,双语对照,双资产的 68B 草稿同时列出。英文 1 blocks，尚无履历时记录菜单空白。
+service/move_state,双语对照,双语对照和原图,左边 24 组，右边四流尚无实测。英文写 1 slots，Mac 多选见 J10。
+service/prompt_response,双语对照,双语对照,四条流都处于待测，首响应门槛在顶部。提示仍称 Ctrl。
+service/one_plan,双语对照和原图,双语对照,中文首次浮动引导暂压住质量约束，见 J16。英文 Ctrl-click 见 J10。
+prediction/regular,双语对照,双语对照和原图,英文 Unknown 末字换行，中文没有。见 J4。
+prediction/changed,双语对照,双语对照,上栏要求先记录一个较慢方案，尚未揭晓需求，英文未知卡也断行。
+prediction/alternating,双语对照,双语对照,两种规则的独立计数仍为零。英文未知卡断行。
+creation/C1_restore,双语对照,双语对照,原文符号轨可见，接收端明确等待包，样例、学习和主操作同屏。
+creation/C2_cost,双语对照,双语对照和原图,对照历史框看起来为空。源码会在无记录时禁用，不能当作记录丢失。
+creation/C3_conditions,双语对照,双语对照,左侧默认机器条件与订单，英文第二台机器需向下滚动。
+creation/P1_commit,双语对照和原图,双语对照和原图,先提交再揭晓顺序可见。双语标题均过早省略，见 J5。
+creation/P2_memory,双语对照和原图,双语对照和原图,历史长度选择与重学按钮同屏，英文动作单排，状态完整。作为 J12 对照。
+creation/P3_check,双语对照和原图,双语对照和原图,左右都有同族练习与检查，英文动作两排，状态行仅转场帧被截，稳定后可读。见 J12。
+creation/G1_feedback,双语对照,双语对照,起始上下文为 A B，学习高亮，生成和保存灰显。先学习的依赖有提示。
+creation/G2_intent,双语对照,双语对照,可见钉住 A，未生成时为灰色，未把空状态识别成可保留作品。
+creation/G3_keep,双语对照和原图,双语对照和原图,空列表有四个回访操作，保存键不可用。英文最右 Keep this work 本身未出界。见 J13。

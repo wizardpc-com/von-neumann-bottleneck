@@ -378,12 +378,13 @@ func _test_interrupted_global_save() -> void:
 	var intended := FileAccess.get_file_as_string(save_path)
 	var temporary := save_path + ".tmp"
 	var backup := save_path + ".bak"
-	for scenario: String in ["rotation", "first write", "primary wins", "bad temporary", "broken manifest",
+	for scenario: String in ["rotation", "first write", "primary wins", "corrupt primary", "bad temporary", "broken manifest",
 			"only damaged", "bad backup only", "bad backup with temporary", "both damaged",
-			"future temporary", "future backup", "archive conflict"]:
+			"future temporary", "future backup", "archive conflict", "pending conflict"]:
 		_clear_fixture_files()
 		_build_player([&"tutorial", &"half_adder"])
 		if scenario == "primary wins": _write_text(save_path, previous)
+		if scenario in ["corrupt primary", "pending conflict"]: _write_text(save_path, "{damaged primary")
 		var backup_digest := ""
 		if scenario in ["bad backup only", "bad backup with temporary", "both damaged"]:
 			_write_text(backup, "{interrupted backup " + scenario)
@@ -403,6 +404,10 @@ func _test_interrupted_global_save() -> void:
 				scenario + ": preserve the exact transaction bytes and missing paths.")
 			continue
 		var raw := intended
+		# Each case must prove it preserved its own bytes, not an earlier fixture's archive.
+		if scenario == "primary wins": raw += " "
+		if scenario == "corrupt primary": raw += "\t"
+		if scenario == "pending conflict": raw += "  "
 		if scenario == "bad backup with temporary": raw += "\r\n"
 		if scenario in ["bad temporary", "only damaged"]: raw = "{broken"
 		if scenario == "broken manifest":
@@ -413,7 +418,7 @@ func _test_interrupted_global_save() -> void:
 		if scenario == "archive conflict": raw += "\n"
 		_write_text(temporary, raw)
 		var archive := temporary + ".pre-stable-" + FileAccess.get_sha256(temporary) + ".bak"
-		if scenario == "archive conflict": _write_text(archive, "mismatch")
+		if scenario in ["archive conflict", "pending conflict"]: _write_text(archive, "mismatch")
 		var reader = _service()
 		if scenario in ["only damaged", "future temporary", "future backup", "archive conflict"]:
 			_assert(not reader.load_game() and not reader.disk_write_allowed and not reader.save_game()
@@ -423,17 +428,38 @@ func _test_interrupted_global_save() -> void:
 		var newer := scenario in ["rotation", "first write", "bad backup with temporary"]
 		_assert(reader.load_game() and reader.game_player_content.completed_levels.has(&"half_adder") == newer,
 			scenario + ": select the correct snapshot.")
-		_assert(reader.save_game(), scenario + ": save after recovery.")
+		if scenario == "pending conflict":
+			_assert(not reader.save_game() and not reader.last_error.is_empty()
+				and FileAccess.get_file_as_string(save_path) == "{damaged primary"
+				and FileAccess.get_file_as_string(backup) == previous and FileAccess.get_file_as_string(temporary) == raw,
+				"Failed pending archive leaves the damaged primary, valid backup and temporary unchanged.")
+			continue
+		_assert(reader.save_game(scenario == "primary wins"), scenario + ": save after recovery.")
+		if scenario == "corrupt primary":
+			_assert(FileAccess.get_file_as_string(backup) == previous, "Installing the recovered primary keeps the valid backup")
 		var restarted = _service()
 		_assert(restarted.load_game() and restarted.game_player_content.completed_levels.has(&"half_adder") == newer,
 			scenario + ": recovered progress survives restart.")
-		if newer:
+		if newer or scenario in ["primary wins", "corrupt primary"]:
 			_assert(FileAccess.file_exists(archive) and FileAccess.get_sha256(archive) == raw.sha256_text(),
 				scenario + ": retain original temporary bytes.")
 		if scenario == "bad backup with temporary":
 			var retained := backup + ".pre-stable-" + backup_digest + ".bak"
 			_assert(FileAccess.file_exists(retained) and FileAccess.get_sha256(retained) == backup_digest,
 				"Successful temporary recovery must archive the damaged backup unchanged.")
+	_clear_fixture_files()
+	var empty_writer = _service()
+	_assert(empty_writer.save_game(true), "Seed a valid backup with no progress.")
+	_write_text(backup, FileAccess.get_file_as_string(save_path))
+	_write_text(save_path, "{broken")
+	var pending := intended + " \t "
+	_write_text(temporary, pending)
+	var empty_reader = _service()
+	_assert(not empty_reader.load_game() and empty_reader.loaded_save and empty_reader.save_game(),
+		"An empty committed backup stays authoritative over a pending save.")
+	var pending_archive := temporary + ".pre-stable-" + pending.sha256_text() + ".bak"
+	_assert(FileAccess.file_exists(pending_archive) and FileAccess.get_sha256(pending_archive) == pending.sha256_text(),
+		"Empty-profile cleanup preserves the pending progress before removing the temporary.")
 	_clear_fixture_files()
 	_write_text(save_path, previous)
 	_write_text(temporary, '{"schema_version":99}')

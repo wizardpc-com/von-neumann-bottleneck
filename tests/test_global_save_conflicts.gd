@@ -24,6 +24,8 @@ func _run() -> void:
 	_explicit_reset()
 	_idle_window(false)
 	_idle_window(true)
+	_idle_primary_damage(false)
+	_idle_primary_damage(true)
 	_retry_backup_failure()
 	for service: Node in services:
 		service.free()
@@ -83,6 +85,24 @@ func _idle_window(teardown: bool) -> void:
 	_assert(reader.load_game() and reader.game_player_content.completed_levels.has(&"full_adder"), label + ": restart restores the active writer's progress")
 
 
+func _idle_primary_damage(missing: bool) -> void:
+	_profile("missing_primary" if missing else "corrupt_primary")
+	var writer = _service()
+	var committed := _seed_distinct_backup(writer)
+	var idle = _service()
+	_assert(idle.load_game(), "Load committed progress before external damage")
+	if missing:
+		_assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path)) == OK, "Remove only the primary")
+	else:
+		_write_text(save_path, "{broken")
+	var damaged := _disk()
+	for attempt: int in 2:
+		_assert(not idle.save_game() and not idle.last_error.is_empty(), "Idle save must report a lost primary on attempt %d" % attempt)
+		_assert(_disk() == damaged and idle.game_player_content.completed_levels.has(&"half_adder"), "Keep the local recovery state and the original backup")
+	_write_text(save_path, committed[save_path].get_string_from_utf8())
+	_assert(idle.save_game() and idle.last_error.is_empty() and _disk() == committed, "Restoring the primary allows a clean retry without rotation")
+
+
 func _retry_backup_failure() -> void:
 	_profile("retry_backup")
 	var writer := BackupFailureOnce.new()
@@ -117,7 +137,7 @@ func _empty_window_exit() -> void:
 	_assert(writer.save_game(), "Same window can advance and save again")
 	var committed := _disk()
 	_assert(committed.has(save_path) and committed.has(save_path + ".bak"), "Two commits leave a primary and backup")
-	old.save_game()
+	_assert(old.save_game() and old.save_game(), "A passive empty window can close without claiming another window's save")
 	_assert(_disk() == committed, "Empty window quit save preserves the other window's files")
 	old._exit_tree()
 	_assert(_disk() == committed and not old.has_resume_progress(), "Empty teardown neither deletes nor adopts the new progress")
@@ -150,6 +170,7 @@ func _divergent_progress() -> void:
 	old.game_player_content = _build_player([&"tutorial", &"half_adder", &"full_adder"])
 	_assert(old.save_game(), "Reloaded window can commit further progress")
 	committed = _disk()
+	_assert(idle.save_game() and idle.save_game() and idle.last_error.is_empty(), "An idle window can close over newer valid progress")
 	idle._exit_tree()
 	_assert(_disk() == committed, "Idle older window cannot roll back newer progress during teardown")
 	var reader = _service()

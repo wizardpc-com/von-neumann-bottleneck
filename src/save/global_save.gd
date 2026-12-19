@@ -255,7 +255,7 @@ func _save_game_impl(force: bool = false) -> bool:
 	if not force and not has_resume_progress() and not _has_saved_overlap_drafts():
 		# A second idle window may still have the empty profile it opened.
 		if not loaded_save: return true
-		if not _writer_compatible(): return false
+		if not _writer_compatible() or not _preserve_pending_save(): return false
 		var removal_errors: Array[String] = []
 		for path: String in [storage_path, storage_path + TEMP_SUFFIX, storage_path + BACKUP_SUFFIX]:
 			var remove_error: String = _remove_file(path)
@@ -308,6 +308,10 @@ func _disk_revision() -> Dictionary:
 func _writer_compatible(will_write: bool = true) -> bool:
 	for path: String in [storage_path, storage_path + BACKUP_SUFFIX, storage_path + TEMP_SUFFIX]:
 		var file := _read_save(path)
+		if not will_write and path == storage_path and file.status in [&"missing", &"corrupt"] \
+				and (has_resume_progress() or _has_saved_overlap_drafts()):
+			last_error = _autoload(&"Localization").text(&"save.failure.changed")
+			return false
 		if file.status == &"unreadable":
 			last_error = file.error
 			return false
@@ -753,8 +757,17 @@ func _read_save(path: String) -> Dictionary:
 	return {"status": &"ok", "data": snapshot.duplicate(true)}
 
 
+func _preserve_pending_save() -> bool:
+	# A valid pending save can coexist with a committed primary or a recovered backup.
+	var temporary := storage_path + TEMP_SUFFIX
+	if not FileAccess.file_exists(temporary) or _read_save(temporary).status != &"ok": return true
+	var preserved := Migration.preserve_file(temporary)
+	if not preserved.ok: last_error = preserved.error
+	return preserved.ok
+
+
 func _write_save(snapshot: Dictionary) -> bool:
-	if not disk_write_allowed or not _writer_compatible(): return false
+	if not disk_write_allowed or not _writer_compatible() or not _preserve_pending_save(): return false
 	var target: String = _global_path(storage_path)
 	var temporary: String = target + TEMP_SUFFIX
 	var backup: String = target + BACKUP_SUFFIX

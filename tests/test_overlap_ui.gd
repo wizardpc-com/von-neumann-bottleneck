@@ -12,6 +12,8 @@ func _run() -> void:
 	for id: String in Catalog.IDS:
 		host._open_level(id)
 		for _frame: int in range(5): await process_frame
+		var undo := "⌘Z" if OS.get_name() == "macOS" else "Ctrl+Z"
+		_assert(host.status.text.contains(undo) and not host.status.text.contains("%s"), "Editing hint shows the platform undo shortcut: "+id)
 		_assert(host.panels.toolbox.visible and not host.panels.program.visible, "Entry shows available parts without opening all instruction tools: "+id)
 		_assert(host.panels.toolbox.minimized and host.panels.toolbox.size.y <= 40, "Entry compacts the parts tool: "+id)
 		_assert(host.editor.text == Catalog.starter(id), "New level starts with the published starter, not a silently applied answer.")

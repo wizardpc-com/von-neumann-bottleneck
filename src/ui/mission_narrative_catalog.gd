@@ -225,8 +225,8 @@ const TASK_CONTEXTS := {
 		"运行一次，根据记录说出：哪些数据被反复取了。", "Retain a valid run, then submit the task's judgment from that evidence.",
 		"你发现同一份数据被一遍遍从远处取来。这就是下一步要解决的。", "You traced waiting back to repeated fetching, giving reuse an observable starting point."],
 	"chapter_2/nearby_storage": [
-		"比较直接取数与Cache复用，观察命中和远取。", "Compare direct fetching with Cache reuse, observing hits and remote requests.",
-		"分别跑一次「直接取」和「用缓存」，比较命中和远取。缓存由硬件自己管理。", "Record the required direct and reuse observations. Hardware rules manage Cache contents; do not place them manually.",
+		"先不用近处存储运行，再选 1 行运行。", "Run without Nearby Storage, then with one line.",
+		"对比两份记录，回放结束后打开调查发现。", "Compare both runs. Open the finding after playback.",
 		"命中的那几次，数据不用再从 RAM 搬来。", "On a Cache hit, the data no longer needs another trip from RAM."],
 	"chapter_2/cache_failure": [
 		"运行正式测试，查看未命中和淘汰记录。为什么有了缓存还要等？", "Run the official test and inspect misses and evictions. Why does the CPU still wait with Cache?",
@@ -234,7 +234,7 @@ const TASK_CONTEXTS := {
 		"有缓存不等于有用：有用的数据可能已经被挤走了。", "You distinguished having Cache from retaining useful data, making failed reuse explainable evidence."],
 	"chapter_2/access_order": [
 		"调整循环先后，点「应用程序」再运行；比较取数次数和总周期。", "Change the loop order, Apply program, then run. Compare data requests and total cycles.",
-		"按行连续访问，正式结果正确且不超过 105 周期。未达标时，查命中、淘汰和 RAM 取数记录。", "Use row-first access with correct official output in at most 105 cycles. If it falls short, inspect hits, evictions and RAM requests.",
+		"按行连续访问，正式结果正确且不超过 105 周期。未达标时，查命中、淘汰和 RAM 取数记录。", "Use row-first access. Get the correct official result in 105 cycles or less.",
 		"同样的数据和计算，换了访问顺序。看看这次少了哪些取数。", "The data and computation stayed the same; the access order changed. Inspect which requests were avoided."],
 	"chapter_2/working_set": [
 		"观察重复计算需要的数据与有限Cache如何相处。", "Observe how repeatedly needed data interacts with finite Cache capacity.",
@@ -397,6 +397,10 @@ static func task_context(chapter_id: StringName, level_id: StringName, english: 
 	var row: Array = TASK_CONTEXTS[key]
 	var domain: Array = DOMAIN_CONTEXTS[String(chapter_id)]
 	var language: int = 1 if english else 0
-	return {"task_id": key, "intent": domain[language], "action": row[language],
+	var context := {"task_id": key, "intent": domain[language], "action": row[language],
 		"verify": row[2 + language], "completion": row[4 + language],
 		"connection": domain[2 + language], "failure": domain[4 + language], "scope": domain[6 + language]}
+	if key == "chapter_2/nearby_storage":
+		context.failure = "Check which run is missing. A direct run from 2-1 can count." if english else "看还缺哪份记录。2-1 的直接取数记录可以沿用。"
+		context.scope = "The machine keeps nearby data automatically." if english else "机器会自动保留近处的数据。"
+	return context

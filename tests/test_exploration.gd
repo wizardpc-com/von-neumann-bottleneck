@@ -22,6 +22,14 @@ func _run() -> void:
 	for id: StringName in [&"selector", &"delay", &"selector4", &"parity", &"alarm"]:
 		main.call("_start_prologue_level", id, false)
 		await process_frame
+		var localization: Node = root.get_node("Localization")
+		var previous: String = localization.current_locale()
+		for language: String in ["zh_CN", "en"]:
+			localization.set_locale(language)
+			var goal: String = main.call("_guided_goal_text")
+			_assert(not goal.is_empty() and not goal.begins_with("hardware.goal.") and goal != main.call("_level_display_name", id),
+				"%s %s coach must state the circuit behavior instead of repeating the title." % [language, id])
+		localization.set_locale(previous)
 		var definition: Dictionary = catalog.definition(id, library)
 		var reference: LogicCircuit = catalog.reference_circuit(id, library)
 		var report: Dictionary = Simulator.new().run_sequence(reference, definition["official_steps"])

@@ -334,7 +334,7 @@ func _open_level(id: String, save_current: bool = true) -> void:
 	var program: String = draft.get("program",Catalog.starter(id))
 	var journey_label: String = preload("res://src/campaign/journey_naming.gd").label_for("chapter_3/" + id)
 	goal.text = (journey_label if not journey_label.is_empty() else _t(id+".title")) + "   ·   " + _t(id+".goal")
-	status.text = _t("edit_help")
+	status.text = Localization.text(&"overlap.edit_help", ["⌘Z" if OS.get_name() == "macOS" else "Ctrl+Z"])
 	graph = _new_graph(false)
 	graph.name = "OverlapWorkbench"
 	graph.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

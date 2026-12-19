@@ -1283,6 +1283,10 @@ func _start_level(level_id: StringName) -> void:
 		_t(&"device.test_bench.detail", [target_cycles]) if target_cycles > 0
 		else _t(&"chapter2.test_bench.observation_detail")
 	)
+	if current_level.completion_kind == &"cache_exploration":
+		workbench_goal_label.text = _t(&"chapter2.workbench.nearby_goal")
+		test_goal_label.text = _t(&"chapter2.test_bench.nearby_goal")
+		device_detail_labels[&"TestBench"].text = _t(&"chapter2.level_type.exploration")
 	device_detail_labels[&"TestBench"].tooltip_text = test_goal_label.text
 	debug_data_label.text = _t(&"chapter2.test_bench.official_data", [current_pass_count])
 
@@ -1623,6 +1627,16 @@ func _refresh_live_action(complete: bool) -> void:
 	var target_cycles: int = int(current_level.get("target_cycles", 0))
 	if complete or current_level_id.is_empty():
 		text = ""
+	elif current_level_id == &"nearby_storage":
+		var records: Array = _completion_receipts()
+		if _pending_review_ready():
+			text = "Open the finding to review both runs." if en else "打开调查发现，回看两份记录。"
+		elif pending_completion_review:
+			text = "Finish playback to review both runs." if en else "完成回放，再回看两份记录。"
+		elif records.any(func(record: Variant) -> bool: return record.passed and record.bypass_cache):
+			text = "Direct run recorded. Run with one line of Nearby Storage." if en else "已有直接取数记录。选 1 行近处存储，运行正式测试。"
+		elif not records.is_empty() or not current_bypass_cache:
+			text = "Run without Nearby Storage to record direct reads." if en else "先选择不使用近处存储，运行正式测试，记录直接取数。"
 	elif is_instance_valid(editor) and editor.text != applied_program_source:
 		text = "The program has unapplied edits: press Apply Program first, then run." if en \
 			else "程序有未应用的修改：先点「应用程序」，再运行。"
@@ -3534,7 +3548,7 @@ func _update_session_comparison(test_name: String) -> void:
 	var metrics: Dictionary = current_trace.metrics
 	var values: Array = [metrics.get("total_cycles", 0), metrics.get("wait_cycles", 0),
 		metrics.get("cache_hits", 0), metrics.get("cache_misses", 0), metrics.get("ram_bytes_transferred", 0)]
-	var locked: bool = _capstone_breakdown_locked()
+	var locked: bool = _capstone_breakdown_locked() or (current_level_id == &"nearby_storage" and not LocalityChapter.concept_unlocked(&"cache"))
 	run_summary_label.text = _t(&"s2.run.metrics_locked", values.slice(0,2)) if locked else _t(&"s2.run.metrics", values)
 	run_summary_label.show()
 	run_comparison_label.hide()

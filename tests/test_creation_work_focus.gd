@@ -8,6 +8,65 @@ func check(value: bool, message: String) -> void:
 	if not value: failures.append(message); push_error(message)
 func settle() -> void:
 	for i: int in 6: await process_frame
+func click_at(at: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at; motion.global_position = at; root.push_input(motion,true)
+	for down: bool in [true,false]:
+		var event := InputEventMouseButton.new()
+		event.position = at; event.global_position = at
+		event.button_index = MOUSE_BUTTON_LEFT; event.pressed = down
+		root.push_input(event,true); await process_frame
+	await settle()
+
+func check_keep_actions(scene: Control) -> void:
+	scene.writable = true
+	scene.change_task(8); await settle()
+	var session = scene.session
+	var keep := scene.find_child("KeepCurrent",true,false) as Button
+	check(keep.is_visible_in_tree() and not keep.disabled and root.get_visible_rect().encloses(keep.get_global_rect()),"Keep is reachable for the current generation")
+	scene.name_input.text = "Retry B"
+	var before: String = FileAccess.get_file_as_string(session.path)
+	var digest: String = session.digest
+	session.digest = "stale".sha256_text()
+	await click_at(keep.get_global_rect().get_center())
+	session.digest = digest
+	check(not session.error.is_empty() and session.data.works.size() == 2 and FileAccess.get_file_as_string(session.path) == before,"A stale writer cannot consume a slot or replace the file")
+	await click_at(keep.get_global_rect().get_center())
+	check(session.error.is_empty() and session.data.works.size() == 3 and session.data.works[-1].name == "Retry B","Retry keeps the same named output once")
+	var committed: String = FileAccess.get_file_as_string(session.path)
+	var clicks: Array[int] = []
+	keep.pressed.connect(func() -> void: clicks.append(1),CONNECT_ONE_SHOT)
+	await click_at(keep.get_global_rect().get_center())
+	check(clicks.size() == 1 and session.data.works.size() == 3 and FileAccess.get_file_as_string(session.path) == committed,"A second identical Keep consumes no slot and preserves committed bytes")
+	var count: int = session.data.works.size()
+	scene.name_input.text = "Another B"
+	await click_at(keep.get_global_rect().get_center())
+	check(session.data.works.size() == count+1 and session.data.works[-1].name == "Another B" and session.data.works[-1].output == session.data.works[-2].output,"A different name still saves the same output separately")
+	for i: int in range(session.data.works.size(),11):
+		check(session.save_work("Shelf %d"%i).ok,"Fill the shelf with distinct saved names")
+	scene.refresh(); await settle()
+	scene.name_input.text = "Last B"
+	await click_at(keep.get_global_rect().get_center())
+	check(session.data.works.size() == 12 and scene.selected_work() == 11 and session.data.works[-1].name == "Last B","Keep selects the twelfth saved work")
+	await check_last_row(scene,"After saving")
+	scene.change_task(7); await settle()
+	scene.change_task(8); await settle()
+	await check_last_row(scene,"After returning to Works")
+
+func check_last_row(scene: Control, context: String) -> void:
+	var list: ItemList = scene.works
+	var hit := Vector2(-1,-1)
+	for y: int in range(0,int(list.size.y),4):
+		var at := Vector2(16,y)
+		if list.get_item_at_position(at,true) == 11:
+			hit = list.global_position + at
+			break
+	check(scene.selected_work() == 11 and root.get_visible_rect().has_point(hit),context+": selected twelfth row is in view")
+	if hit.x >= 0:
+		list.deselect_all()
+		await click_at(hit)
+		check(scene.selected_work() == 11,"The visible row accepts a real click on the saved work")
+
 func run() -> void:
 	var scene = load("res://experiments/creation/workbench.tscn").instantiate()
 	root.add_child(scene); await settle()
@@ -75,6 +134,7 @@ func run() -> void:
 		view = Focus.new(); view.configure(future,true); scene.add_child(view); view.popup_centered(); await settle()
 		check(view.canvas.output==saved.output and "cannot be interpreted" in view.recipe_label.text and "Initial passage" not in view.recipe_label.text, "Unknown "+version_key+" preserves snapshot without inventing source metadata")
 		view.dismiss(); await settle()
+	await check_keep_actions(scene)
 	scene.queue_free(); await settle()
 	print("PASS: creation work focus %d checks"%checks if failures.is_empty() else "FAIL: "+str(failures))
 	quit(0 if failures.is_empty() else 1)

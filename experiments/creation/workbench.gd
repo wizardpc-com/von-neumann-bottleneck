@@ -1192,6 +1192,16 @@ func keep_work() -> void:
 		if measured.get("ok",false):
 			for candidate: Dictionary in [pinned_creation,compared_creation]:
 				if session.generated.get("recipe",{}) == candidate.get("recipe",{}) and session.generated.get("output",[]) == candidate.get("output",[]): receipt = measured.receipt
+	# Only an unchanged, already committed Keep can reuse the previous result.
+	if not session.dirty and session.error.is_empty() and not kept_work.is_empty() and not session.data.works.is_empty() \
+			and kept_work == session.data.works[-1] and kept_work.parent == "" and session.generated.parent_work == "" \
+			and kept_work.name == name_input.text and kept_work.recipe == session.generated.recipe \
+			and kept_work.output == session.generated.output and kept_work.training == session.generated.training \
+			and (receipt.is_empty() or receipt == session.data.supports.get("G2_intent",{}).get("comparison",{})):
+		works.select(works.item_count-1)
+		works.ensure_current_is_visible()
+		set_status(saved_work_caption.text)
+		return
 	var result: Dictionary = session.save_work(name_input.text,receipt)
 	if not result.get("ok",false):
 		set_status(text2("作品未保存：","Work was not saved: ")+failure_text(result))
@@ -1385,6 +1395,8 @@ func refresh() -> void:
 		works.add_item(str(work.get("name",""))+" · "+str(work.get("recipe",{}).get("model_id","")).substr(0,10))
 	if selection >= 0 and selection < works.item_count: works.select(selection)
 	elif task == 8 and works.item_count > 0: works.select(works.item_count-1)
+	# Keep and journey completion may select a different row immediately after refresh.
+	if works.item_count > 0: works.call_deferred("ensure_current_is_visible")
 	costs.text = measurement_text()
 	refresh_cost_comparison()
 	_sync_button_focus()

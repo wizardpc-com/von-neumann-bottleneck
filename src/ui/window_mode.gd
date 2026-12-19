@@ -23,23 +23,16 @@ var _has_windowed_rect: bool = false
 
 func _ready() -> void:
 	var settings := ConfigFile.new()
-	if settings.load("user://presentation.cfg")==OK:
-		ProjectSettings.set_setting("game/reduced_motion",bool(settings.get_value("display","reduced_motion",false)))
-		ProjectSettings.set_setting("game/yi_text_speed",str(settings.get_value("display","yi_text_speed","standard")))
-		frame_limit=int(settings.get_value("display","frame_limit",60))
-		sound_enabled=bool(settings.get_value("audio","enabled",true))
-		sound_volume=clampf(float(settings.get_value("audio","volume",0.7)),0.0,1.0)
-		ambience_enabled=bool(settings.get_value("ambience","enabled",false))
-		ambience_volume=clampf(float(settings.get_value("ambience","volume",0.3)),0.0,1.0)
-		ambience_reduced_dynamics=bool(settings.get_value("ambience","reduced_dynamics",false))
-	if not is_finite(ambience_volume): ambience_volume=0.3
+	if settings.load("user://presentation.cfg") == OK:
+		_read_preferences(settings)
+	else:
+		settings.clear()
 	_apply_ambience()
-	if not is_finite(sound_volume): sound_volume=0.7
 	_apply_sound()
-	if frame_limit not in [0,60,120]: frame_limit=60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process_input(true)
 	if _display_is_headless():
+		set_process(false)
 		return
 	var icon: Texture2D=preload("res://src/ui/brand_identity.gd").texture(str(preload("res://src/ui/brand_identity.gd").settings().get("app_icon","")))
 	if icon != null: DisplayServer.set_icon(icon.get_image())
@@ -47,11 +40,35 @@ func _ready() -> void:
 	get_window().focus_entered.connect(func() -> void: Engine.max_fps=frame_limit)
 	get_window().focus_exited.connect(func() -> void: Engine.max_fps=15)
 	if _is_deterministic_capture():
+		set_process(false)
 		call_deferred("_configure_capture_window")
 	else:
-		call_deferred("_restore_window_geometry")
+		call_deferred("_restore_window_geometry", settings)
 		call_deferred("_configure_minimum_window")
 		call_deferred("_emit_current_mode")
+
+
+func _read_preferences(settings: ConfigFile) -> void:
+	var speed: Variant = settings.get_value("display", "yi_text_speed", "standard")
+	if speed is not String or speed not in ["slow", "standard", "fast", "instant"]:
+		speed = "standard"
+	ProjectSettings.set_setting("game/yi_text_speed", speed)
+	ProjectSettings.set_setting("game/reduced_motion", is_same(settings.get_value("display", "reduced_motion", false), true))
+	var limit: Variant = settings.get_value("display", "frame_limit", 60)
+	frame_limit = limit if limit is int and limit in [0, 60, 120] else 60
+	var sound: Variant = settings.get_value("audio", "enabled", true)
+	sound_enabled = sound if sound is bool else true
+	sound_volume = _volume(settings, "audio", 0.7)
+	ambience_enabled = is_same(settings.get_value("ambience", "enabled", false), true)
+	ambience_volume = _volume(settings, "ambience", 0.3)
+	ambience_reduced_dynamics = is_same(settings.get_value("ambience", "reduced_dynamics", false), true)
+
+
+func _volume(settings: ConfigFile, section: String, fallback: float) -> float:
+	var value: Variant = settings.get_value(section, "volume", fallback)
+	if (value is float or value is int) and is_finite(value):
+		return clampf(value, 0.0, 1.0)
+	return fallback
 
 
 func _input(event: InputEvent) -> void:
@@ -107,7 +124,13 @@ func _enter_fullscreen() -> void:
 	call_deferred("_emit_current_mode")
 
 
-func _leave_fullscreen() -> void:
+func _leave_fullscreen(restore_screen: bool = false) -> void:
+	get_window().mode = Window.MODE_WINDOWED
+	if restore_screen and OS.get_name() == "Windows" and _has_windowed_rect:
+		for index: int in range(DisplayServer.get_screen_count()):
+			if DisplayServer.screen_get_usable_rect(index).has_point(_windowed_position):
+				get_window().current_screen = index
+				break
 	var screen: int = DisplayServer.window_get_current_screen()
 	var usable: Rect2i = DisplayServer.screen_get_usable_rect(screen)
 	var maximum := Vector2i(
@@ -118,18 +141,19 @@ func _leave_fullscreen() -> void:
 	if not _has_windowed_rect and OS.get_name() == "macOS":
 		# Window dimensions are pixels; the initial design size is in display points.
 		preferred = Vector2i(Vector2(DESIGN_SIZE) * DisplayServer.screen_get_scale(screen))
+	var bounds := usable
+	if OS.get_name() == "Windows":
+		# Saved coordinates describe the client area. Measure the frame after leaving fullscreen.
+		bounds.position += DisplayServer.window_get_position() - DisplayServer.window_get_position_with_decorations()
+		bounds.size -= DisplayServer.window_get_size_with_decorations() - DisplayServer.window_get_size()
 	var target := Vector2i(
-		clampi(preferred.x, mini(_minimum_pixels().x, usable.size.x), mini(maximum.x, usable.size.x)),
-		clampi(preferred.y, mini(_minimum_pixels().y, usable.size.y), mini(maximum.y, usable.size.y))
+		clampi(preferred.x, mini(_minimum_pixels().x, bounds.size.x), mini(maximum.x, bounds.size.x)),
+		clampi(preferred.y, mini(_minimum_pixels().y, bounds.size.y), mini(maximum.y, bounds.size.y))
 	)
-	get_window().mode = Window.MODE_WINDOWED
 	get_window().size = target
-	var centered: Vector2i = usable.position + (usable.size - target) / 2
+	var centered: Vector2i = bounds.position + (bounds.size - target) / 2
 	if _has_windowed_rect and usable.has_point(_windowed_position):
-		centered = Vector2i(
-			clampi(_windowed_position.x, usable.position.x, usable.end.x - target.x),
-			clampi(_windowed_position.y, usable.position.y, usable.end.y - target.y)
-		)
+		centered = _windowed_position.clamp(bounds.position, bounds.end - target)
 	get_window().position = centered
 	call_deferred("_emit_current_mode")
 
@@ -301,7 +325,6 @@ func reload_localized_scene(from_level: bool, return_to_settings: bool = true, l
 	return true
 
 func _process(delta: float) -> void:
-	if _display_is_headless() or _is_deterministic_capture(): return
 	_geometry_elapsed+=delta
 	if _geometry_elapsed<2: return
 	_geometry_elapsed=0
@@ -309,26 +332,33 @@ func _process(delta: float) -> void:
 
 func _save_window_geometry() -> void:
 	if _display_is_headless() or _is_deterministic_capture(): return
+	var mode := DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_MINIMIZED:
+		return
 	var current: Dictionary={"fullscreen":is_fullscreen()}
-	if not is_fullscreen() and DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_WINDOWED:
+	if mode == DisplayServer.WINDOW_MODE_WINDOWED:
 		_windowed_size=DisplayServer.window_get_size()
 		_windowed_position=DisplayServer.window_get_position()
 		_has_windowed_rect=true
-	current["size"]=_windowed_size; current["position"]=_windowed_position
+	if _has_windowed_rect:
+		current["size"]=_windowed_size; current["position"]=_windowed_position
 	if current==_saved_geometry: return
-	_saved_geometry=current
-	var settings := ConfigFile.new(); settings.load("user://presentation.cfg")
-	for key: String in current: settings.set_value("window",key,current[key])
-	settings.save("user://presentation.cfg")
-
-func _restore_window_geometry() -> void:
 	var settings := ConfigFile.new()
-	if settings.load("user://presentation.cfg")!=OK or not settings.has_section("window"): return
-	var saved_size: Variant=settings.get_value("window","size",DESIGN_SIZE)
-	var saved_position: Variant=settings.get_value("window","position",Vector2i.ZERO)
-	if saved_size is Vector2i and saved_position is Vector2i:
+	if FileAccess.file_exists("user://presentation.cfg") and settings.load("user://presentation.cfg") != OK:
+		return
+	for key: String in current: settings.set_value("window",key,current[key])
+	if settings.save("user://presentation.cfg") == OK:
+		_saved_geometry=current
+
+func _restore_window_geometry(settings: ConfigFile) -> void:
+	if not settings.has_section("window"): return
+	var saved_size: Variant=settings.get_value("window","size",false)
+	var saved_position: Variant=settings.get_value("window","position",false)
+	if saved_size is Vector2i and saved_size.x > 0 and saved_size.y > 0 and saved_position is Vector2i:
 		_windowed_size=saved_size; _windowed_position=saved_position; _has_windowed_rect=true
-	if not bool(settings.get_value("window","fullscreen",true)): _leave_fullscreen()
+	var fullscreen: Variant = settings.get_value("window", "fullscreen", true)
+	if fullscreen is bool and not fullscreen:
+		_leave_fullscreen(true)
 
 func _exit_tree() -> void:
 	_save_window_geometry()

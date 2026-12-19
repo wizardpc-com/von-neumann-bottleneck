@@ -5,9 +5,10 @@ func run() -> void:
 	preload("res://src/lab/lab_features.gd").core_journey = true
 	var settings := ConfigFile.new(); settings.set_value("other","preserve","yes"); settings.save("user://presentation.cfg")
 	var mode: Node = root.get_node("WindowMode")
+	var preferences_ok := check_invalid_preferences(mode)
 	mode.set_frame_limit(120); mode.set_reduced_motion(true)
 	settings.load("user://presentation.cfg")
-	var valid: bool = settings.get_value("display","frame_limit")==120 and settings.get_value("display","reduced_motion")==true and settings.get_value("other","preserve")=="yes"
+	var valid: bool = preferences_ok and settings.get_value("display","frame_limit")==120 and settings.get_value("display","reduced_motion")==true and settings.get_value("other","preserve")=="yes"
 	mode.set_frame_limit(999)
 	valid=valid and mode.frame_limit==120
 	var localization: Node = root.get_node("Localization")
@@ -51,3 +52,28 @@ func run() -> void:
 	if valid: print("PASS: display settings retain unrelated preferences and reject unsupported rates; bilingual work title and bounded management remain reachable; embedded settings add no Hub entry")
 	else: push_error("Display preference preservation or reachable title/management layout failed")
 	quit(0 if valid else 1)
+
+
+func check_invalid_preferences(mode: Node) -> bool:
+	var settings := ConfigFile.new()
+	settings.set_value("display", "frame_limit", {})
+	settings.set_value("display", "yi_text_speed", "invalid")
+	settings.set_value("display", "reduced_motion", "false")
+	settings.set_value("audio", "enabled", false)
+	settings.set_value("audio", "volume", [])
+	settings.set_value("ambience", "volume", NAN)
+	mode._read_preferences(settings)
+	var valid: bool = mode.frame_limit == 60 and not mode.sound_enabled and is_equal_approx(mode.sound_volume, 0.7)
+	valid = valid and is_equal_approx(mode.ambience_volume, 0.3) and not ProjectSettings.get_setting("game/reduced_motion")
+	valid = valid and ProjectSettings.get_setting("game/yi_text_speed") == "standard"
+	settings.set_value("window", "fullscreen", true)
+	mode._restore_window_geometry(settings)
+	valid = valid and not mode._has_windowed_rect
+	settings.set_value("window", "fullscreen", "false")
+	settings.set_value("window", "size", Vector2i(-1, 0))
+	settings.set_value("window", "position", Vector2i(10, 10))
+	mode._restore_window_geometry(settings)
+	valid = valid and not mode._has_windowed_rect
+	mode._read_preferences(ConfigFile.new())
+	if not valid: push_error("Invalid preferences must fall back independently and preserve mute.")
+	return valid

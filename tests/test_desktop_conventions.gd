@@ -99,8 +99,11 @@ func floating_input() -> void:
 	for locale: String in ["zh_CN","en"]:
 		root.get_node("Localization").set_locale(locale)
 		var ui: Control=load("res://src/hardware_foundations/hardware_foundations.tscn").instantiate()
-		root.add_child(ui); ui.size=Vector2(1600,1000)
+		root.add_child(ui)
+		ui.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		ui.size=Vector2(1600,1000)
 		ui._show_tutorial(); await settle()
+		check(ui.size == Vector2(1600,1000), "The test desktop must retain the requested dimensions.")
 		check(ui.graph_stack.global_position.y < 230,"Compact header leaves more canvas in "+locale)
 		var task: Control=ui.desktop_windows[&"task"]
 		check(ui.graph_stack.size.y-task.size.y >= 80,"Initial Mission leaves vertical dragging room in "+locale)

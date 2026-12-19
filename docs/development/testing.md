@@ -1122,8 +1122,12 @@ Synthetic fixtures and native earned-save scope are distinguished in
 ## Native window geometry, 2026-10-04
 
 The standalone `scripts/verify-native-window-geometry.gd` requires a native display
-and an imported isolated QA project/profile from the normal verifier. It changes
-that QA profile's window preferences. It is deliberately outside conventional
+and an imported project from the normal verifier. Use a fresh isolated profile
+under `VonNeumannBottleneckChecks/`. On Windows, set APPDATA and LOCALAPPDATA
+for the test process to a new empty directory and start in default fullscreen.
+The probe changes the test profile's window preferences, checks both corners
+of each connected display including the frame, and minimizes the window to
+check that the last fullscreen preference survives. It is outside conventional
 headless-suite discovery and refuses headless execution. Run separately from
 native player-input checks; see [geometry evidence](../verification/20261004-window-geometry/README.md)
 for the command, baseline failure, final pass, restart/capture checks and platform limits.

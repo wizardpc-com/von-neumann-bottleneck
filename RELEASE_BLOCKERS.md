@@ -2,7 +2,7 @@
 
 `v0.6.1-playtest.2` 于 2026-11-22T17:12:38Z 作为 GitHub 公开试玩版发布。GitHub 已将本版本标为 Latest。四个 ZIP 均冻结于 `38538b66474591d5cae4db4d07ac1dfc452af1c4`。Game 按正常进度解锁，Test 采用独立存档并开放任务入口。两版均可拒绝或接受服务，首次同步后可从反馈打开自己的成绩。Test 另可离线记录和导出。[公开下载](https://github.com/wizardpc-com/von-neumann-bottleneck/releases/tag/v0.6.1-playtest.2)。
 
-尚未验证 Intel Mac、另一台 Mac 或实体 Windows 电脑下载后首次打开，以及玩家在真实网络上的长期使用。
+2026-12-20 在一台实体 Windows 电脑上通过命令行验证了两版下载包的隔离首启和重启。浏览器下载后双击的 SmartScreen 体验、Intel Mac、另一台 Mac 首启及真实网络长期使用仍待验。[窗口恢复修复](docs/CURRENT_STATE.md)尚未包含在公开包中。
 
 [冻结 CI、平台实包、反馈与公开下载的验收记录](docs/verification/20261122-final-playtest/README.md)。
 

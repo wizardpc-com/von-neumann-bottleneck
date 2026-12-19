@@ -63,6 +63,7 @@ var hint_button: Button
 var data_button: Button
 var restore_button: Button
 var mission: Label
+var mission_reading: ScrollContainer
 var journey_context
 var status: Label
 var draft_source: Label
@@ -141,6 +142,7 @@ func _ready() -> void:
 	var requested: int = get_node("/root/TaskNavigation").take_pending("service")
 	if _task_available(requested) and requested != task: change_task(requested)
 	else: build()
+	resized.connect(_fit_task_details)
 	get_node("/root/TaskNavigation").remember_candidate_visit("service",task)
 	_playtest_start()
 
@@ -227,7 +229,7 @@ func build() -> void:
 	data_button = button(tr2("公开数据 / 成本", "Public data / costs"), stages, show_public_data, "PublicData")
 	button(tr2("完整规格", "Full specification"),stages,show_specification,"ServiceSpecification")
 	button(tr2("追加委托", "Follow-ups"),stages,func() -> void: start_commission(maxi(commission_mode,0)),"ServiceCommissions")
-	var mission_reading := ScrollContainer.new(); mission_reading.name = "MissionReading"
+	mission_reading = ScrollContainer.new(); mission_reading.name = "MissionReading"
 	mission_reading.custom_minimum_size.y = 30
 	mission_reading.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page.add_child(mission_reading)
@@ -249,7 +251,7 @@ func build() -> void:
 		if chosen: selected_group = index
 		elif not group_list.get_selected_items().is_empty(): selected_group = group_list.get_selected_items()[-1]
 		refresh_actions())
-	group_selection = label(tr2("按住Ctrl逐组选中；连续组可一次合并。", "Ctrl-click groups; consecutive groups can be joined at once."),editor,13)
+	group_selection = label(group_selection_hint(),editor,13)
 	group_selection.name = "GroupSelection"
 	var motion := HBoxContainer.new(); editor.add_child(motion)
 	up_button = button(tr2("上移", "Move up"), motion, func() -> void: edit(Model.move(plan, selected_group, -1), selected_group - 1), "MoveUp")
@@ -340,7 +342,7 @@ func build() -> void:
 	hint_button.reparent(card_actions)
 	card_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	journey_context.toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	journey_context.toggle.toggled.connect(func(open: bool) -> void: mission_reading.custom_minimum_size.y = 150 if open else 30)
+	journey_context.toggle.toggled.connect(_fit_task_details.unbind(1))
 	summary = label(tr2("四条流不断更新历史、请求下一次结果。安排组与驻留，再运行自己的草稿。", "Four streams update history and request their next result. Arrange groups and residency, then run your draft."), measured_evidence, 14)
 	summary.reparent(overview); overview.move_child(summary,1)
 	var investigation := HBoxContainer.new(); measured_evidence.add_child(investigation)
@@ -402,6 +404,13 @@ func build() -> void:
 	evidence_tabs.current_tab = previous_tab if previous_tab != 4 or (commission_mode >= 0 and has_service_closure()) else 0
 	if persistent_session and not notice_key.is_empty(): status.text = session_notice()
 
+func _fit_task_details() -> void:
+	# At 720p the two scrollable panes share the same height budget as the collapsed editor.
+	var expanded: bool = journey_context.details.visible
+	var extra: float = clampf(size.y - 720.0,0.0,120.0)
+	mission_reading.custom_minimum_size.y = 90.0 + extra * 0.5 if expanded else 30.0
+	group_list.custom_minimum_size.y = 80.0 + extra * 0.5 if expanded else 140.0
+
 func refresh_mission() -> void:
 	mission.text = mission_overview_text() + ("\n" + hint_text() if hint_open else "")
 	_refresh_journey_context()
@@ -449,13 +458,16 @@ func consecutive_selected_groups() -> bool:
 		if selected[index] != selected[index-1]+1: return false
 	return true
 
+func group_selection_hint() -> String:
+	return tr2("按住%s逐组选中", "%s-click groups") % ("⌘" if OS.get_name() == "macOS" else "Ctrl")
+
 func refresh_group_selection() -> void:
 	var selected: PackedInt32Array = group_list.get_selected_items()
 	var multiple: bool = selected.size() > 1
 	var consecutive: bool = consecutive_selected_groups()
 	merge_button.text = tr2("合并选中%d组", "Join %d selected") % selected.size() if multiple else tr2("合并下一组", "Join next")
 	set_action_disabled(merge_button,not consecutive if multiple else selected.is_empty() or selected_group >= plan.groups.size()-1)
-	group_selection.text = tr2("已选%d组 · 按住Ctrl逐组选中", "%d selected · Ctrl-click groups") % selected.size()
+	group_selection.text = tr2("已选%d组 · ", "%d selected · ") % selected.size() + group_selection_hint()
 	if multiple and not consecutive:
 		group_selection.text += tr2("；仅连续组可合并。", "; select consecutive groups to join.")
 	elif multiple:

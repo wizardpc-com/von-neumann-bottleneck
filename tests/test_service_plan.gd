@@ -71,6 +71,28 @@ func audit(trace: RefCounted) -> void:
 	check(trace.metrics.compute_cycles == 576 and trace.metrics.peak_bytes <= 512, "Same compute throughput and hard finite scratch")
 	for stream: int in 4: check(M.unpack(store[stream], trace.metrics.plan.representations[stream]) == trace.metrics.final_states[stream], "Finalstates read from persisted bytes")
 
+func check_group_shortcut(lab: Control, english: bool) -> void:
+	var mac := OS.get_name() == "macOS"
+	var modifier := "⌘" if mac else "Ctrl"
+	var hint := ("%s-click groups" if english else "按住%s逐组选中") % modifier
+	var groups: ItemList = lab.group_list
+	check(lab.group_selection.text.contains(hint),"Initial group hint names the platform modifier: "+hint)
+	for index: int in [0,1]:
+		var at := groups.get_global_transform_with_canvas() * groups.get_item_rect(index).get_center()
+		for down: bool in [true,false]:
+			var event := InputEventMouseButton.new()
+			event.position = at; event.global_position = at
+			event.button_index = MOUSE_BUTTON_LEFT; event.pressed = down
+			event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+			event.meta_pressed = index == 1 and mac
+			event.ctrl_pressed = index == 1 and not mac
+			root.push_input(event,true)
+			await process_frame
+		if index == 0:
+			check(groups.get_selected_items() == PackedInt32Array([0]),"Plain click selects the first group alone")
+	check(groups.get_selected_items() == PackedInt32Array([0,1]) and not lab.merge_button.disabled,"Platform modifier-click retains two adjacent groups for joining")
+	check(lab.group_selection.text.begins_with(("2 selected · " if english else "已选2组 · ") + hint),"Two-group hint retains the platform modifier: "+hint)
+
 func run() -> void:
 	check(M.reference_result() == independent(["raw64", "raw64", "raw64", "raw64"]), "Independent exact recurrence reference")
 	for representation: String in M.REPRESENTATIONS:
@@ -230,6 +252,7 @@ func run() -> void:
 	check(lab.comparison_detail.text.contains("Error pinned→current"),"Comparison retains both quality errors rather than declaring a universal winner")
 	for locale: bool in [false, true]:
 		lab.english = locale; lab.build(); await process_frame; await process_frame
+		await check_group_shortcut(lab,locale)
 		lab.hint_open = true; lab.refresh_mission(); await process_frame; await process_frame
 		var rules: String = lab.mission_text()
 		check(rules.contains("largest buffer" if locale else "最大缓冲") and rules.contains("measured peak" if locale else "实测峰值"),"Mission distinguishes the preflight buffer allowance from measured peak usage")

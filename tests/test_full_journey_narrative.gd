@@ -210,7 +210,9 @@ func pointer(at: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT, target: Butto
 	var motion := InputEventMouseMotion.new()
 	motion.position = at; motion.global_position = at
 	root.push_input(motion,true)
-	if button == MOUSE_BUTTON_LEFT: await process_frame
+	# Keep a detail click in one input batch. Between frames the native cursor
+	# can replace the viewport hover even when the button has not moved.
+	if target == null and button == MOUSE_BUTTON_LEFT: await process_frame
 	for down: bool in [true,false]:
 		if target != null:
 			var hovered: Control = root.gui_get_hovered_control()
@@ -221,7 +223,7 @@ func pointer(at: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT, target: Butto
 		event.button_index = button; event.pressed = down
 		event.button_mask = MOUSE_BUTTON_MASK_LEFT if down and button == MOUSE_BUTTON_LEFT else 0
 		root.push_input(event,true)
-		await process_frame
+		if target == null or not down: await process_frame
 
 func read_in_scroll(item: Control, scroll: ScrollContainer, context: String) -> void:
 	for attempt: int in 100:
@@ -327,6 +329,23 @@ func capture_host_context(scene: Control) -> void:
 				ancestor = ancestor.get_parent()
 		await settle(); RenderingServer.force_draw(false); await process_frame
 		check(within_clip(card.verify_label), "Located verification remains within its actual viewport and scroll clip: " + context)
+		if domain == "service":
+			var actions: Control = scene.run_button.get_parent()
+			for id: String in ["Undo","Redo","Run","SaveSession","Quit"]:
+				if id == "SaveSession" and not scene.persistent_session: continue
+				var control := actions.get_node_or_null(id) as Button
+				check(control != null and within_clip(control),context+" expanded task keeps "+id+" fully visible")
+			for format: OptionButton in scene.format_buttons:
+				check(within_clip(format),context+" expanded task keeps stream formats visible")
+			var groups: ItemList = scene.group_list
+			check(within_clip(groups) and groups.size.y >= 64,context+" expanded task leaves room to edit groups")
+			var scrollbar: VScrollBar = groups.get_v_scroll_bar()
+			var start: float = scrollbar.value
+			await pointer(groups.get_global_rect().get_center(),MOUSE_BUTTON_WHEEL_DOWN)
+			check(scrollbar.value > start,context+" group list scrolls while details are open")
+			await pointer(groups.get_global_rect().get_center(),MOUSE_BUTTON_WHEEL_UP)
+			await settle()
+			check(is_equal_approx(scrollbar.value,start) and within_clip(card.verify_label),context+" group scrolling returns without moving the contract")
 		if not folded and not prediction: check(within_clip(action),context+" action remains visible beside verification")
 		var path: String = folder.path_join(prefix + ".png")
 		check(root.get_texture().get_image().save_png(path) == OK, "Real Mission/evidence context captured: " + path)

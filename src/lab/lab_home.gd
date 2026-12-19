@@ -106,7 +106,9 @@ class GlassMorph extends Control:
 		draw_style_box(_box, frame)
 
 const RoomType = preload("res://src/lab/lab_room_3d.gd")
+const RoomScore = preload("res://src/lab/audio/room_score.gd")
 var room: RoomType
+var room_score: RoomScore
 var room_input_shield: Control
 var terminal_pages: SubViewportContainer
 var _page_was_open: bool = false
@@ -296,6 +298,8 @@ func _build_immersive_room() -> void:
 	room.name = "ImmersiveRoom"
 	room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(room); move_child(room, 1)
+	room_score = RoomScore.new()
+	room.add_child(room_score)
 	room.activated.connect(_on_room_action)
 	room.hover_changed.connect(_on_room_hover)
 	for layer: Control in layers.values():
@@ -360,7 +364,9 @@ func _process_immersive_room(_delta: float) -> void:
 			_travel_out(origin)
 	_page_was_open = page_open
 	var blocked: bool = _room_blocked()
-	room.set_interaction_enabled(not blocked and not room_focus)
+	var available := not blocked and not room_focus
+	room.set_interaction_enabled(available)
+	room_score.set_available(available)
 	room_input_shield.visible = blocked and not terminal.confirming()
 	room_input_shield.mouse_filter = Control.MOUSE_FILTER_IGNORE if page_open else Control.MOUSE_FILTER_STOP
 	if not zooming:

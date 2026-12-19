@@ -873,26 +873,44 @@ func _rounded(mesh_name: String, point: Vector3, dimensions: Vector3, color: Col
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var half := dimensions * 0.5
 	var corners := [Vector2(1,1), Vector2(-1,1), Vector2(-1,-1), Vector2(1,-1)]
+	# Measure the actual polygon, including each 15-degree chord. One repeat
+	# around the rim gives straight edges and tight bends the same U density.
+	var straight := Vector2(dimensions.x, dimensions.z) - Vector2.ONE * (2.0 * radius)
+	var chord := 2.0 * radius * sin(PI / 24.0)
+	var perimeter := 2.0 * (straight.x + straight.y) + 24.0 * chord
+	var distance := 0.0
+	var seam := Vector2.ZERO
 	for corner: int in 4:
 		var center: Vector2 = corners[corner] * Vector2(half.x - radius, half.z - radius)
 		for step: int in 7:
 			var normal := Vector2.from_angle((corner + step / 6.0) * PI * 0.5)
 			var edge := center + normal * radius
+			if corner == 0 and step == 0: seam = edge
 			for side: float in [1.0, -1.0]:
 				var vertex := Vector3(edge.x, side * half.y, edge.y)
 				surface.set_normal(Vector3.UP * side)
 				surface.set_uv(edge / Vector2(dimensions.x, dimensions.z) + Vector2.ONE * 0.5)
 				surface.add_vertex(vertex)
 				surface.set_normal(Vector3(normal.x, 0, normal.y))
-				surface.set_uv(Vector2((corner * 7 + step) / 28.0, (1.0 - side) * 0.5))
+				surface.set_uv(Vector2(distance / perimeter, (1.0 - side) * 0.5))
 				surface.add_vertex(vertex)
+			distance += chord if step < 6 else straight[corner % 2]
+	# End at U=1 on a separate pair. Reusing U=0 here would reverse the
+	# last straight edge and give the shared tangent opposite directions.
+	for side: float in [1.0, -1.0]:
+		surface.set_normal(Vector3.RIGHT)
+		surface.set_uv(Vector2(1.0, (1.0 - side) * 0.5))
+		surface.add_vertex(Vector3(seam.x, side * half.y, seam.y))
 	for index: int in 28:
 		# Vertex order for every column: upper cap, upper rim, lower cap, lower rim.
 		var a := index * 4
-		var b := ((index + 1) % 28) * 4
-		for vertex: int in [a + 3, b + 3, a + 1, a + 1, b + 3, b + 1]:
+		var b := (index + 1) * 4
+		var closing := index == 27
+		var upper := b if closing else b + 1
+		var lower := b + 1 if closing else b + 3
+		for vertex: int in [a + 3, lower, a + 1, a + 1, lower, upper]:
 			surface.add_index(vertex)
-		if index > 0 and b != 0:
+		if index > 0 and not closing:
 			for vertex: int in [0, a, b, 2, b + 2, a + 2]:
 				surface.add_index(vertex)
 	surface.generate_tangents()

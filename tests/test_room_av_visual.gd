@@ -90,6 +90,41 @@ func observe(room: Room, dimensions: Vector2i, tag: String) -> void:
 		check(pixels.save_png(CAPTURES.path_join(tag + ".png")) == OK, "Save " + tag)
 	room.set_physics_process(true)
 
+func check_rim(mesh: Mesh) -> void:
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var starts := {}
+	var ends := {}
+	var segments := 0
+	var span := 0.0
+	var minimum := INF
+	var maximum := -INF
+	for i: int in range(0, indices.size(), 3):
+		# Only the horizontal edge of a side triangle. Upper edges run
+		# backwards in the triangle winding relative to the lower ones.
+		for j: int in 3:
+			var a := indices[i + j]
+			var b := indices[i + (j + 1) % 3]
+			var c := indices[i + (j + 2) % 3]
+			var y := vertices[a].y
+			if y != vertices[b].y or y == vertices[c].y: continue
+			var first := b if y > 0 else a
+			var last := a if y > 0 else b
+			var delta := uv[last].x - uv[first].x
+			var density := delta / vertices[a].distance_to(vertices[b])
+			minimum = minf(minimum, density)
+			maximum = maxf(maximum, density)
+			if is_zero_approx(uv[first].x): starts[y] = vertices[first]
+			if is_equal_approx(uv[last].x, 1.0): ends[y] = vertices[last]
+			span += delta
+			segments += 1
+	print("ROOM_RIM segments=", segments, " total_u=", span, " density=", minimum, " to ", maximum)
+	check(segments == 56 and is_equal_approx(span, 2.0), "One complete repeat around each rim")
+	check(starts.size() == 2 and starts == ends, "Both U seams meet at identical positions")
+	check(minimum > 0.0 and maximum <= minimum * 1.001, "Uniform, forward U across arcs and straight edges")
+
 func check_furnishings(room: Room) -> void:
 	# A cover must not consist of coplanar pieces fighting for depth. Its
 	# upper and lower faces and rim share one collider and one drawn surface.
@@ -99,6 +134,7 @@ func check_furnishings(room: Room) -> void:
 	for cover: MeshInstance3D in covers:
 		check(cover.mesh.get_surface_count() == 1, "Continuous cover surface")
 		check(cover.get_aabb().size.is_equal_approx(Vector3(1.19, 0.045, 0.84)), "Cover silhouette retained")
+		check_rim(cover.mesh)
 		var faces := cover.mesh.get_faces()
 		var area := 0.0
 		for i: int in range(0, faces.size(), 3):

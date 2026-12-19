@@ -9,7 +9,7 @@ extends RefCounted
 ## the control and undone by revert().
 
 const BASE := {"bg": Color("eef1f3"), "surface": Color("f8fafb"), "line": Color("d2d9de"),
-	"soft": Color("66737d"), "ink": Color("1d2830"), "radius": 8}
+	"soft": Color("596772"), "ink": Color("1d2830"), "radius": 8}
 # Equal-lightness accents, readable as text on the pale glass.
 # The handbook and the globe's journey review read as terminal material and
 # keep its dark look, as does the journey board's map.
@@ -127,6 +127,10 @@ static func _skin_control(control: Control, skin: Dictionary) -> void:
 		# An override, when present, is what get_theme_stylebox() returned.
 		record.styles[item] = [had, box if had else null]
 		var copy := box.duplicate() as StyleBoxFlat
+		# Feedback rechecks the raw top margin after layout. Make an implicit
+		# zero explicit so its resize handler preserves the skinned page.
+		if item == "panel" and control.has_meta("terminal_page") and is_zero_approx(box.get_margin(SIDE_TOP)):
+			copy.content_margin_top = 0.0
 		copy.bg_color = role_color(box.bg_color, skin, false)
 		# An accent fill becomes a tint, so text keeps its contrast on it.
 		if copy.bg_color.is_equal_approx(Color(skin.accent, box.bg_color.a)):
@@ -178,7 +182,8 @@ static func role_color(color: Color, skin: Dictionary, text: bool) -> Color:
 	if color.s > 0.28 and color.v > 0.3:
 		var hue: float = color.h * 360.0
 		if hue > 165.0 and hue < 205.0:
-			return Color(skin.accent, color.a)
+			var accent_ink: Color = skin.accent.lerp(skin.ink, 0.18) if text else skin.accent
+			return Color(accent_ink, color.a)
 		return Color(color.darkened(0.42) if light_ground and text else color, color.a)
 	var role: Color
 	if lum < 0.13: role = skin.bg

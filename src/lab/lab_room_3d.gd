@@ -43,7 +43,6 @@ var _plates: Dictionary = {}
 var _chapter_lights: Array[StandardMaterial3D] = []
 var _gallery: Array = []
 var _idle_time: float = 0.0
-var _desk_light: SpotLight3D
 var _dust: GPUParticles3D
 var _station_labels: Array[Label3D] = []
 var _board_viewport: SubViewport
@@ -205,8 +204,6 @@ func _process(delta: float) -> void:
 	else:
 		_look_current = _look_current.lerp(_look_target, 1.0 - exp(-10.0 * delta))
 	_idle_time = 0.0 if reduced else _idle_time + delta
-	if _desk_light != null:
-		_desk_light.light_energy = 0.85
 	for index in range(_chapter_lights.size()):
 		if _chapter_lights[index].emission_enabled:
 			_chapter_lights[index].emission_energy_multiplier = 0.5 if reduced else 0.5 + 0.12 * sin(_idle_time * 0.6 + index * 0.7)
@@ -738,18 +735,18 @@ func _setup_globe() -> void:
 		_globe_material.emission_enabled = false
 		_globe_material.emission = Color("bceee4")
 		_globe_material.emission_texture = _globe_material.albedo_texture
-		_globe_material.emission_energy_multiplier = 0.65
+		_globe_material.emission_energy_multiplier = 0.32
 		globe.material_override = _globe_material
 	_globe_light = OmniLight3D.new(); _globe_light.name = "FirstLight"
 	_globe_light.light_color = Color("bceee4")
-	_globe_light.light_energy = 1.1
-	_globe_light.omni_range = 2.0
+	_globe_light.light_energy = 0.42
+	_globe_light.omni_range = 1.25
 	_globe_light.visible = false
 	model.add_child(_globe_light)
 	_globe_light.global_position = globe.global_position
 	# A small additive halo stays visible in the release renderer without whitening the map.
 	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color(0.3, 1.0, 0.86, 0.65), Color(0.3, 1.0, 0.86, 0.0)])
+	gradient.colors = PackedColorArray([Color(0.3, 1.0, 0.86, 0.32), Color(0.3, 1.0, 0.86, 0.0)])
 	var glow_texture := GradientTexture2D.new()
 	glow_texture.gradient = gradient
 	glow_texture.width = 128; glow_texture.height = 128
@@ -814,9 +811,10 @@ func _setup_environment() -> void:
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	world_environment.environment = environment
 	viewport.add_child(world_environment)
-	_add_light(Vector3(-3.5, 6.0, 4.0), Vector3(0, 1.2, 0), Palette.LAB_LIGHT, 0.60, 75.0, 19.0, true)
-	_add_light(Vector3(4.5, 5.5, 1.0), Vector3(0, 2, -1), Color("e0edf1"), 0.42, 75.0, 18.0, true)
-	_add_light(Vector3(0, 5.6, 1.5), Vector3(0, 1.4, 2.4), Palette.LAB_LIGHT, 0.22, 48.0, 9.0, false)
+	# Leave headroom where the key, fill and reading light meet the porcelain.
+	_add_light(Vector3(-3.5, 6.0, 4.0), Vector3(0, 1.2, 0), Palette.LAB_LIGHT, 0.39, 75.0, 19.0, true)
+	_add_light(Vector3(4.5, 5.5, 1.0), Vector3(0, 2, -1), Color("e0edf1"), 0.24, 75.0, 18.0, true)
+	_add_light(Vector3(0, 5.6, 1.5), Vector3(0, 1.4, 2.4), Palette.LAB_LIGHT, 0.08, 48.0, 9.0, false)
 	_add_light(Vector3(-1.2, 6.8, -8.6), Vector3(-1.2, 5.1, -11.7), Palette.LAB_LIGHT, 0.55, 62.0, 10.0, false)
 
 func _add_light(position_3d: Vector3, target: Vector3, color: Color, energy: float, angle: float, distance: float, shadows: bool) -> void:
@@ -989,13 +987,13 @@ func _setup_furnishings() -> void:
 	_cylinder("Lamp | stem",Vector3(-2.48,2.19,2.85),0.035,1.36,Palette.LAB_TRIM)
 	var shade := _cylinder("Lamp | shade",Vector3(-2.48,2.88,2.85),0.32,0.24,Palette.DESK_EDGE)
 	(shade.mesh as CylinderMesh).top_radius = 0.16
-	_desk_light = SpotLight3D.new()
-	_desk_light.light_color = Palette.LAB_LIGHT; _desk_light.light_energy = 0.85
-	_desk_light.spot_range = 7.0; _desk_light.spot_angle = 65.0
-	_desk_light.shadow_enabled = true; _desk_light.light_size = 0.15
-	_desk_light.shadow_bias = 0.5; _desk_light.shadow_normal_bias = 1.0
-	viewport.add_child(_desk_light); _desk_light.position = Vector3(-2.48,2.73,2.85)
-	_desk_light.look_at(Vector3(-1.55,1.4,3.05))
+	var desk_light := SpotLight3D.new()
+	desk_light.light_color = Palette.LAB_WARM; desk_light.light_energy = 0.34
+	desk_light.spot_range = 2.7; desk_light.spot_angle = 51.0
+	desk_light.shadow_enabled = true; desk_light.light_size = 0.15
+	desk_light.shadow_bias = 0.5; desk_light.shadow_normal_bias = 1.0
+	viewport.add_child(desk_light); desk_light.position = Vector3(-2.48,2.73,2.85)
+	desk_light.look_at(Vector3(-1.55,1.4,3.05))
 
 	_dust = GPUParticles3D.new()
 	_dust.amount = 4; _dust.lifetime = 8.0; _dust.preprocess = 8.0

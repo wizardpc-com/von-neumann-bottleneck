@@ -1,5 +1,5 @@
 extends Node
-## Scene-owned, quiet placeholder voices. Only copied intervals and playback position enter.
+## Scene-owned D–A–E pad. Only copied intervals and playback position enter.
 const Profile = preload("res://src/ui/trace_ambience_profile.gd")
 static var _tones: Dictionary[int, AudioStreamWAV] = {}
 var profile = Profile.new()
@@ -64,7 +64,10 @@ func _process(delta: float) -> void:
 	var desired: Vector3 = target
 	if settings.ambience_reduced_dynamics and active:
 		desired = Vector3(0.18, 0.25 if target.y > 0 else 0.0, 0.2 if target.z > 0 else 0.0)
-	envelope = envelope.lerp(desired, 1.0-exp(-delta / 1.0))
+	# Preserve the one-second activity smoothing. On pause or stale results,
+	# shorten only the release tail to clear space for the next action.
+	var smoothing := 1.0 if active else 0.45
+	envelope = envelope.lerp(desired, 1.0 - exp(-delta / smoothing))
 	if not active and envelope.length_squared() < 0.000001:
 		envelope = Vector3.ZERO
 	for index: int in voices.size():
@@ -79,28 +82,42 @@ func _process(delta: float) -> void:
 		elif voice.playing:
 			voice.stop()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED: stop()
+
 func _exit_tree() -> void:
 	stop()
 	for voice: AudioStreamPlayer in voices: voice.stream = null
 
 static func _tone(index: int) -> AudioStreamWAV:
 	if _tones.has(index): return _tones[index]
-	# Integral-frequency, four-second loops have continuous value and slope at the seam.
-	# Small harmonic pads, no event-triggered transients, random noise or pitch acceleration.
+	# An open fifth for compute, a softer ninth for transfer. The second
+	# partial drifts by half a hertz. Every component repeats in two seconds.
 	const RATE := 22050
-	const SECONDS := 4
-	var frequencies: Array[float] = [130.75, 196.0, 261.5]
-	var bytes := PackedByteArray(); bytes.resize(RATE * SECONDS * 2)
-	for sample_index: int in RATE * SECONDS:
-		var t: float = float(sample_index) / RATE
-		var carrier: float = sin(TAU*frequencies[index]*t) + 0.18*sin(TAU*frequencies[index]*2.0*t)
-		var modulation: float = 0.9 + 0.1*cos(TAU*0.25*t)
-		bytes.encode_s16(sample_index*2, roundi(carrier*modulation*0.035*32767.0))
+	const FREQUENCIES := [147.0, 220.0, 330.0]
+	const LEVELS := [0.040, 0.034, 0.025]
+	var frequency: float = FREQUENCIES[index]
+	var level: float = LEVELS[index] * 32767.0
+	var bytes := PackedByteArray()
+	bytes.resize(RATE * 4)
+	bytes.encode_s16(0, 0)
+	bytes.encode_s16(RATE * 2, 0)
+	# Sine partials times a cosine envelope are odd about zero. Mirror the
+	# first second to complete the waveform without another synthesis pass.
+	for i: int in range(1, RATE):
+		var drift := PI * i / RATE
+		var phase := 2.0 * frequency * drift
+		var body := sin(phase) + 0.24 * sin(2.0 * phase + drift) + 0.06 * sin(3.0 * phase)
+		var value := roundi(body * (0.88 + 0.12 * cos(drift)) * level)
+		bytes.encode_s16(2 * i, value)
+		bytes.encode_s16(2 * (2 * RATE - i), -value)
+	# Keep the four-second PCM contract used by the original preview.
+	bytes.append_array(bytes.duplicate())
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = RATE
 	stream.data = bytes
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = RATE * SECONDS
+	stream.loop_end = 4 * RATE
 	_tones[index] = stream
 	return stream

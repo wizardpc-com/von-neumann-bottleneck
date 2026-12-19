@@ -42,9 +42,20 @@ func _run() -> void:
 	settings.set_ambience(true,0.3,false)
 	var player = Player.new(); root.add_child(player)
 	player.focused = true # Headless fixture explicitly simulates a focused window.
+	for i: int in player.voices.size():
+		var loop := player.voices[i].stream as AudioStreamWAV
+		var bytes := loop.data
+		check(loop == Player._tone(i), "Repeated visits reuse the same PCM")
+		check(loop.loop_mode == AudioStreamWAV.LOOP_FORWARD and loop.loop_end * 2 == bytes.size(), "Loop covers the whole buffer")
+		check(bytes.decode_s16(0) == 0 and bytes.decode_s16(2) == -bytes.decode_s16(bytes.size()-2), "Value and slope match at the seam")
+		check(bytes.slice(0, bytes.size() >> 1) == bytes.slice(bytes.size() >> 1), "The two-second waveform repeats exactly")
 	player.configure(trace.events,&"overlap",trace.metrics.total_cycles)
 	player.advance(12,true); player._process(1.0)
 	check(player.envelope.length()>0 and player.voices.size()==3, "Three bounded voices respond to activity")
+	var running_gain: float = player.envelope.length()
+	player.advance(12,false)
+	player._process(1.0)
+	check(player.envelope.length() < 0.12 * running_gain and player.envelope.length() > 0.0, "Pause fades while quickly yielding to cues")
 	player.advance(2,false)
 	player._process(0.1)
 	for voice: AudioStreamPlayer in player.voices:

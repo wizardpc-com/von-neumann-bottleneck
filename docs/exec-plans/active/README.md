@@ -1,5 +1,7 @@
 # Execution queue
 
+2026-12-20 · [全旅程优化与 Win / Mac 分工](journey-20261220.md)已启动。Mac 从含此计划的主线提交建立独立任务分支，先读写入范围与交付约定。Win 统一整合。
+
 2026-11-22：[最终 Playtest 交付](../completed/20261122-final-playtest.md)已完成，进入真实玩家试玩。
 
 2026-11-22：[Mac、GitHub 与 VPS 反馈链路](../completed/feedback-connectivity-20261122.md)已完成私有 HTTPS 与单一来源的公网实包验收。

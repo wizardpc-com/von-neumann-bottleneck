@@ -81,6 +81,50 @@ func reopen_saved_profile(path: String, label: String) -> void:
 	await settle(12)
 	check(ui.writable and not ui.session.dirty and ui.session.data == data and FileAccess.get_file_as_bytes(path) == bytes,label+": fresh host reads the exact explicitly saved profile without rewriting it")
 
+func check_comparison_guide(unit: String, saved_bytes: PackedByteArray) -> void:
+	var guide: String = ui.next_step_label.text
+	check(ui.session.data.supports.has(unit) and ui.next_step().action == "next",unit+" earns the next step")
+	check(guide.contains("is complete" if ui.english else "对照已完成") and not guide.contains("saved" if ui.english else "已保存"),unit+" describes completion without claiming a save")
+	check(ui.session.dirty and ui.provenance.text.contains("unsaved draft" if ui.english else "未保存草稿") and FileAccess.get_file_as_bytes(ui.session.path) == saved_bytes,unit+" leaves the saved profile unchanged")
+
+func exercise_comparison_saves() -> void:
+	var path: String = "user://creation-continue/"+Crypto.new().generate_random_bytes(8).hex_encode()+"/session.json"
+	ui.writable = bool(ui.session.open(path).get("writable",false))
+	check(ui.writable,"Own an isolated comparison profile")
+	if not ui.writable: return
+	ui._clear_replaced_exploration()
+	ui.change_task(0)
+	ui.source_kind = 2
+	ui.train_model()
+	ui.transport("predictive")
+	ui.save_draft()
+	if ui.session.dirty:
+		check(false,"Initial comparison fixture save failed: "+str(ui.session.error))
+		return
+	var saved_bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+	check(not saved_bytes.is_empty() and ui.session.data.supports.has("C1_restore"),"Start with a saved restoration")
+	ui.change_task(1)
+	ui.compare_transport()
+	check_comparison_guide("C2_cost",saved_bytes)
+	ui.change_task(2)
+	ui.apply_machine_condition(0)
+	ui.compare_transport()
+	check_comparison_guide("C3_conditions",saved_bytes)
+	ui.switch_mode("predict")
+	for order: int in [1,2]:
+		if order == 2:
+			ui.change_task(4)
+			ui.session.data.draft.order = order
+			ui.edit_draft()
+			ui.train_model()
+			ui.transport("predictive")
+		ui.begin_prediction("practice")
+		ui.commit_prediction(); ui.reveal_prediction(); ui.continue_prediction()
+	check_comparison_guide("P2_memory",saved_bytes)
+	ui.save_draft()
+	var persisted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	check(not ui.session.dirty and ui.provenance.text.contains("draft saved" if ui.english else "草稿已保存") and persisted.supports.has_all(["C2_cost","C3_conditions","P2_memory"]),"Explicit Save draft persists all three comparisons and updates the save indicator")
+
 func exercise(locale: String) -> void:
 	root.get_node("TaskNavigation").pending = ""
 	ui = load("res://experiments/creation/workbench.tscn").instantiate()
@@ -159,6 +203,7 @@ func exercise(locale: String) -> void:
 	await editing_generation("Forked recipe")
 	check(ui.session.data.works[0] == first and ui.session.data.works[1] == second,"Fork and generation preserve both earlier saved works")
 	await shot("fork-generated")
+	exercise_comparison_saves()
 	ui.queue_free(); await settle()
 
 func _run() -> void:

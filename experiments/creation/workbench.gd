@@ -411,7 +411,7 @@ func build() -> void:
 	causal_panel.name = text2("因果详情","Cause details")
 	evidence_tabs.add_child(causal_panel)
 	creation_comparison_view = CreationComparisonView.new()
-	creation_comparison_view.name = text2("A/B 对照", "A/B comparison")
+	creation_comparison_view.name = "CreationComparison"
 	creation_comparison_view.english = english
 	creation_comparison_view.side_selected.connect(func(lane: int, index: int) -> void:
 		if index < 0: return
@@ -426,6 +426,7 @@ func build() -> void:
 		signal_view.follow_cursor()
 		inspect_cell(index,lane))
 	evidence_tabs.add_child(creation_comparison_view)
+	evidence_tabs.set_tab_title(creation_comparison_view.get_index(),text2("A/B 对照", "A/B comparison"))
 	if task == 8: evidence_tabs.current_tab = 3
 	elif task in [1,2]: evidence_tabs.current_tab = cost_comparison_page.get_index()
 	var actions := HFlowContainer.new()
@@ -729,13 +730,19 @@ func _build_generation(parent: Node) -> void:
 	label(text2("输出只回灌上下文，不自动训练。选择意图和作品，不用隐藏审美分数。语言、播放和窗口状态不改变输出。","Output updates context only; it never trains itself. You choose intent and works, without a hidden beauty score. Locale, playback and window state cannot change output."),parent,12)
 
 func _build_works(parent: Node) -> void:
+	var actions := HBoxContainer.new()
+	# On 10-3 the saved-work banner leaves room for one row at 720p.
+	if task == 8: parent.add_child(actions)
 	works = ItemList.new()
 	works.name = "Works"
-	works.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	works.custom_minimum_size.y = 70
-	parent.add_child(works)
-	var actions := HBoxContainer.new()
-	parent.add_child(actions)
+	works.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	works.custom_minimum_size.y = 46 if task == 8 else 70
+	if task == 8:
+		actions.add_child(works)
+	else:
+		parent.add_child(works)
+		parent.add_child(actions)
+	works.item_selected.connect(func(_index: int) -> void: _refresh_work_actions())
 	button(text2("播放快照","Play snapshot"),"PlayWork",actions,play_work)
 	button(text2("专注看作品","Focus on work"),"FocusWork",actions,focus_work)
 	button(text2("配方再生核对","Replay recipe"),"ReplayWork",actions,replay_work)
@@ -865,15 +872,15 @@ func next_step() -> Dictionary:
 		return _step("这套规则已通过无损复原验证。接下来，用同一份原文比较 RAW 和预测包的字节数。", "These rules passed the lossless check. Next, compare RAW and predictive packet sizes for the same source.", "继续：规则也占位置", "Next: rules take space", "next")
 	if task == 1:
 		if not session.data.supports.has("C2_cost"): return _step("下一步锁定当前原文、规则和机器，运行 RAW／预测包字节对照。", "Next, hold source, rules and machine fixed and compare RAW / predictive bytes.", "运行传输对照", "Compare codecs", "compare")
-		return _step("本单元对照已留证；继续查看机器条件如何改变成本。", "This comparison is recorded; continue to machine conditions.", "下一单元", "Next unit", "next")
+		return _step("字节数对照已完成。接下来，看看换台机器会怎样影响成本。", "The packet size comparison is complete. Next, see how changing the machine affects cost.", "下一单元", "Next unit", "next")
 	if task == 2:
-		if session.data.supports.has("C3_conditions"): return _step("同路径换机器的成本证据已保存；配送订单可继续自由挑战。", "The same-codec machine comparison is saved; delivery orders remain open challenges.", "下一单元", "Next unit", "next")
+		if session.data.supports.has("C3_conditions"): return _step("两台机器的成本对照已完成。你也可以继续挑战配送订单。", "The cost comparison across machines is complete. You can still try the delivery orders.", "下一单元", "Next unit", "next")
 		return _step("本单元证据：同原文、规则和路径在两种机器下各发送一次。订单另计。", "Unit evidence: send the same source, rules and codec under two machines. Orders are separate.", "查看机器条件", "Machine conditions", "machine")
 	if not restored:
 		return _step("规则改变后，要重新确认无损复原。在这里发送一次，保留当前单元与比较记录。", "Changed rules need a fresh exact restoration. Send here while retaining this unit and its comparisons.", "验证当前规则的复原", "Verify restoration", "transport")
 	if task < 6:
 		if session.data.mode != "predict": return _step("复原已完成；下一步接到未见输入。", "Restoration is complete; connect sealed input next.", "接未见输入", "Connect sealed input", "predict")
-		if task == 4 and session.data.supports.has("P2_memory"): return _step("记忆长度对照已留证；继续同族冻结检查。", "The history comparison is saved; continue to the frozen family check.", "下一单元", "Next unit", "next")
+		if task == 4 and session.data.supports.has("P2_memory"): return _step("记忆长度对照已完成。接下来，用冻结的规则检查同族片段。", "The history length comparison is complete. Next, check a related passage with the rules frozen.", "下一单元", "Next unit", "next")
 		if task == 4 and session.prediction.get("finished",false): return _step("已有一轮结果；下一步改记忆长度并重新学习，再跑同类片段。", "One round is complete; change history length, relearn, then run the same passage kind.", "查看记忆设置", "History setting", "examples")
 		if task == 5 and session.data.supports.has("P3_check"):
 			if predicted: return _step("冻结检查已有证据；当前规则也完成整轮预测，可进入回灌创造。", "The frozen check is recorded and these rules have a full prediction round; continue to feedback.", "下一单元", "Next unit", "next")
@@ -1162,6 +1169,25 @@ func selected_work() -> int:
 	var indices: PackedInt32Array = works.get_selected_items()
 	return int(indices[0]) if not indices.is_empty() else -1
 
+func _refresh_work_actions() -> void:
+	var selected: bool = selected_work() >= 0
+	for handle: String in ["PlayWork","FocusWork","ReplayWork","ForkWork"]:
+		var action := find_child(handle,true,false) as Button
+		action.disabled = not selected or (handle == "ForkWork" and not writable)
+		action.focus_mode = Control.FOCUS_NONE if action.disabled else Control.FOCUS_ALL
+
+func _has_work_selection() -> bool:
+	if selected_work() >= 0: return true
+	set_status(failure_text({"error":"work_index"}))
+	return false
+
+func _work_label(work: Dictionary) -> String:
+	var title: String = str(work.get("name",""))
+	for other: Dictionary in session.data.works:
+		if other.name == title and other.id != work.get("id",""):
+			return str(work.id).left(12)+" · "+title
+	return title
+
 func can_keep_visible_work() -> bool:
 	if not valid_initial_input(): return false
 	if task >= 3 and task < 6 and not session.prediction.is_empty(): return false
@@ -1201,6 +1227,7 @@ func keep_work() -> void:
 			and kept_work.output == session.generated.output and kept_work.training == session.generated.training \
 			and (receipt.is_empty() or receipt == session.data.supports.get("G2_intent",{}).get("comparison",{})):
 		works.select(works.item_count-1)
+		_refresh_work_actions()
 		works.ensure_current_is_visible()
 		set_status(saved_work_caption.text)
 		return
@@ -1214,6 +1241,7 @@ func keep_work() -> void:
 	connection_records["work"] = kept_work.duplicate(true)
 	refresh()
 	works.select(session.data.works.size()-1)
+	_refresh_work_actions()
 	if task == 8 and preload("res://experiments/candidate_session/context.gd").full_journey():
 		call_deferred("_present_ending_cinematic")
 
@@ -1260,6 +1288,7 @@ func _present_ending_cinematic() -> void:
 		movie.queue_free()
 
 func play_work() -> void:
+	if not _has_work_selection(): return
 	var result: Dictionary = session.play_work(selected_work())
 	if not result.get("ok",false):
 		set_status(str(result.get("error","select_work")))
@@ -1272,6 +1301,7 @@ func play_work() -> void:
 	refresh_tracks()
 
 func replay_work() -> void:
+	if not _has_work_selection(): return
 	var result: Dictionary = session.replay_work(selected_work())
 	set_status(text2("完整配方再生核对：","Full recipe replay: ")+(text2("与保护快照相同。","matches the protected snapshot.") if result.get("matches",false) else text2("未能核对；原快照保留。","could not verify; original snapshot stays intact.")+" "+str(result.get("error",""))))
 	if result.get("ok",false):
@@ -1284,6 +1314,7 @@ func replay_work() -> void:
 		refresh_tracks()
 
 func fork_work() -> void:
+	if not _has_work_selection() or not writable: return
 	var editor_state: Dictionary = _capture_editor_state()
 	var invalid_initial: bool = not valid_initial_input()
 	var result: Dictionary = session.fork_work(selected_work())
@@ -1315,7 +1346,7 @@ func refresh() -> void:
 	if is_instance_valid(next_step_label) and is_instance_valid(next_step_button):
 		var step: Dictionary = next_step()
 		next_step_label.text = step.text
-		if step.action == "finish_journey": next_step_label.text = str(journey_closing_work().get("name",""))+" · "+str(step.text)
+		if step.action == "finish_journey": next_step_label.text = _work_label(journey_closing_work())+" · "+str(step.text)
 		next_step_button.text = step.button
 		next_step_button.disabled = not writable and step.action not in ["works","evidence"]
 	if is_instance_valid(saved_design_caption): saved_design_caption.text = saved_design_text()
@@ -1335,7 +1366,7 @@ func refresh() -> void:
 	measured_summary.text = live_measurement_text() if latest.is_empty() or _latest_matches_mode() else text2("本阶段尚未运行 · 上一阶段证据仍可在下方查看。", "No run in this stage yet · earlier evidence remains available below.")
 	saved_work_closure.visible = not kept_work.is_empty()
 	(find_child("ContinueCreation",true,false) as Button).disabled = not writable
-	saved_work_caption.text = text2("已留下：","Kept: ")+str(kept_work.get("name",""))
+	saved_work_caption.text = text2("已留下：","Kept: ")+_work_label(kept_work)
 	var names: Dictionary = {"compress":text2("原文→包→恢复","source→packet→restore"),"predict":text2("已见→提交→真值","seen→commit→truth"),"generate":text2("输出→上下文","output→context")}
 	provenance.text = "%s · %s"%[names.get(mode,mode),text2("未保存草稿","unsaved draft") if session.dirty else text2("草稿已保存","draft saved")]
 	provenance.tooltip_text = "%s %s %s\n%s"%[text2("当前草稿模型","Current draft model"),model_id,text2("（冻结）","(frozen)"),machine_strip.text]
@@ -1343,7 +1374,7 @@ func refresh() -> void:
 	if not writable: provenance.text += " · "+text2("只读档","read-only profile")
 	if latest.get("kind","") in ["snapshot","replay"]:
 		var saved_id: String = str(latest.get("work",{}).get("recipe",{}).get("model_id","")).substr(0,12)
-		provenance.text += " · "+text2("保护快照 ","protected snapshot ")+str(latest.get("work",{}).get("name",""))+(" ["+saved_id+"]" if saved_id != model_id else "")
+		provenance.text += " · "+text2("保护快照 ","protected snapshot ")+_work_label(latest.get("work",{}))+(" ["+saved_id+"]" if saved_id != model_id else "")
 	for i: int in Catalog.IDS.size():
 		var done: bool = session.data.supports.has(Catalog.IDS[i])
 		task_choice.set_item_text(i,("✓ " if done else "")+Catalog.title(i,english))
@@ -1402,9 +1433,10 @@ func refresh() -> void:
 	var selection: int = selected_work()
 	works.clear()
 	for work: Dictionary in session.data.get("works",[]):
-		works.add_item(str(work.get("name",""))+" · "+str(work.get("recipe",{}).get("model_id","")).substr(0,10))
+		works.add_item(_work_label(work)+" · "+str(work.get("recipe",{}).get("model_id","")).substr(0,10))
 	if selection >= 0 and selection < works.item_count: works.select(selection)
 	elif task == 8 and works.item_count > 0: works.select(works.item_count-1)
+	_refresh_work_actions()
 	# Keep and journey completion may select a different row immediately after refresh.
 	if works.item_count > 0: works.call_deferred("ensure_current_is_visible")
 	costs.text = measurement_text()
@@ -2304,6 +2336,7 @@ func choose_creation_result(use_b: bool) -> void:
 
 func focus_work() -> void:
 	if is_instance_valid(work_focus): return
+	if not _has_work_selection(): return
 	var result: Dictionary = session.play_work(selected_work())
 	if not result.get("ok",false):
 		set_status(text2("先在作品列表选中一件已保存作品。", "Select a saved work first."))
@@ -2484,6 +2517,7 @@ func _locate_connection_work(id: String) -> void:
 		set_evidence_expanded(true)
 		causal_tabs.current_tab = 3
 		works.select(index)
+		_refresh_work_actions()
 		works.ensure_current_is_visible()
 		works.grab_focus()
 		return

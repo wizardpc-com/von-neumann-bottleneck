@@ -90,6 +90,36 @@ func observe(room: Room, dimensions: Vector2i, tag: String) -> void:
 		check(pixels.save_png(CAPTURES.path_join(tag + ".png")) == OK, "Save " + tag)
 	room.set_physics_process(true)
 
+func check_furnishings(room: Room) -> void:
+	# A cover must not consist of coplanar pieces fighting for depth. Its
+	# upper and lower faces and rim share one collider and one drawn surface.
+	var covers := room.model.find_children("Handbook | cloth cover*", "MeshInstance3D", true, false)
+	check(covers.size() == 2, "Two single-piece cloth covers")
+	var normal_count := 0
+	for cover: MeshInstance3D in covers:
+		check(cover.mesh.get_surface_count() == 1, "Continuous cover surface")
+		check(cover.get_aabb().size.is_equal_approx(Vector3(1.19, 0.045, 0.84)), "Cover silhouette retained")
+		var faces := cover.mesh.get_faces()
+		var area := 0.0
+		for i: int in range(0, faces.size(), 3):
+			var cross := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
+			if cross.y < 0.0 and faces[i].y > 0.0:
+				area += -cross.y * 0.5
+		if area > 0.98 and area < 1.0: normal_count += 1
+	check(normal_count == 2, "Both upper surfaces face up without overlapping caps")
+	var lamp := room.model.find_child("Lamp | shade", true, false) as MeshInstance3D
+	var shade := lamp.mesh as CylinderMesh
+	var triangle := lamp.find_children("*", "CollisionShape3D", true, false).front() as CollisionShape3D
+	var points := (triangle.shape as ConcavePolygonShape3D).get_faces()
+	var radius := 0.0
+	for point: Vector3 in points:
+		if is_equal_approx(point.y, shade.height * 0.5):
+			radius = maxf(radius, Vector2(point.x, point.z).length())
+	print("ROOM_SHADE top=", shade.top_radius, " collider=", radius)
+	# Trimesh vertices round slightly (0.160031 for 0.16 on the M2). Allow
+	# 0.0001 room units, far below a pixel or the old 0.16 overhang.
+	check(absf(radius - shade.top_radius) <= 0.0001, "Tapered lamp blocker follows its visible shade")
+
 func review(stage: String, locale: String) -> void:
 	root.get_node("Localization").set_locale(locale)
 	var hub: Control = load("res://src/ui/prototype_hub.tscn").instantiate()
@@ -97,6 +127,7 @@ func review(stage: String, locale: String) -> void:
 	await settle(12)
 	var lab: Control = hub.laboratory
 	var room: Room = lab.room
+	if stage == "empty" and locale == "zh_CN": check_furnishings(room)
 	lab.leave_terminal()
 	await settle(12)
 	check(room.is_visible_in_tree() and not lab.room_focus and room._interaction_enabled, "Neutral room " + stage)

@@ -840,12 +840,10 @@ func _plate_name(id: String, english: bool) -> String:
 	}
 	return names[id][1 if english else 0]
 
-func _box(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color, plate_region: String = "") -> MeshInstance3D:
+func _furnishing(mesh_name: String, point: Vector3, shape: Mesh, color: Color, plate_region: String = "") -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.name = mesh_name
-	var box := BoxMesh.new()
-	box.size = dimensions
-	instance.mesh = box
+	instance.mesh = shape
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.65
@@ -855,27 +853,50 @@ func _box(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color, 
 	_add_mesh_collision(instance, plate_region)
 	return instance
 
-func _cylinder(mesh_name: String, point: Vector3, radius: float, height: float, color: Color) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.name = mesh_name
-	var shape := CylinderMesh.new()
-	shape.top_radius = radius; shape.bottom_radius = radius; shape.height = height
-	shape.radial_segments = 24
-	instance.mesh = shape
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color; material.roughness = 0.65
-	instance.material_override = material
-	model.add_child(instance, true)
-	instance.global_position = point
-	_add_mesh_collision(instance)
-	return instance
+func _box(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color, plate_region: String = "") -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = dimensions
+	return _furnishing(mesh_name, point, box, color, plate_region)
 
-func _rounded(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color, radius: float) -> void:
-	_box(mesh_name, point, Vector3(dimensions.x - radius * 2, dimensions.y, dimensions.z), color)
-	_box(mesh_name, point, Vector3(dimensions.x, dimensions.y, dimensions.z - radius * 2), color)
-	for x in [-1.0, 1.0]:
-		for z in [-1.0, 1.0]:
-			_cylinder(mesh_name, point + Vector3(x * (dimensions.x / 2 - radius), 0, z * (dimensions.z / 2 - radius)), radius, dimensions.y, color)
+func _cylinder(mesh_name: String, point: Vector3, radius: float, height: float, color: Color, top_radius: float = -1.0) -> MeshInstance3D:
+	var shape := CylinderMesh.new()
+	shape.top_radius = radius if top_radius < 0 else top_radius
+	shape.bottom_radius = radius
+	shape.height = height
+	shape.radial_segments = 24
+	return _furnishing(mesh_name, point, shape, color)
+
+## A single closed outline replaces six overlapping solids. Each corner has the
+## original cylinder's six segments. Caps share continuous UVs across the cover.
+func _rounded(mesh_name: String, point: Vector3, dimensions: Vector3, color: Color, radius: float) -> MeshInstance3D:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := dimensions * 0.5
+	var corners := [Vector2(1,1), Vector2(-1,1), Vector2(-1,-1), Vector2(1,-1)]
+	for corner: int in 4:
+		var center: Vector2 = corners[corner] * Vector2(half.x - radius, half.z - radius)
+		for step: int in 7:
+			var normal := Vector2.from_angle((corner + step / 6.0) * PI * 0.5)
+			var edge := center + normal * radius
+			for side: float in [1.0, -1.0]:
+				var vertex := Vector3(edge.x, side * half.y, edge.y)
+				surface.set_normal(Vector3.UP * side)
+				surface.set_uv(edge / Vector2(dimensions.x, dimensions.z) + Vector2.ONE * 0.5)
+				surface.add_vertex(vertex)
+				surface.set_normal(Vector3(normal.x, 0, normal.y))
+				surface.set_uv(Vector2((corner * 7 + step) / 28.0, (1.0 - side) * 0.5))
+				surface.add_vertex(vertex)
+	for index: int in 28:
+		# Vertex order for every column: upper cap, upper rim, lower cap, lower rim.
+		var a := index * 4
+		var b := ((index + 1) % 28) * 4
+		for vertex: int in [a + 3, b + 3, a + 1, a + 1, b + 3, b + 1]:
+			surface.add_index(vertex)
+		if index > 0 and b != 0:
+			for vertex: int in [0, a, b, 2, b + 2, a + 2]:
+				surface.add_index(vertex)
+	surface.generate_tangents()
+	return _furnishing(mesh_name, point, surface.commit(), color)
 
 func _setup_furnishings() -> void:
 	var noise := FastNoiseLite.new()
@@ -896,7 +917,12 @@ func _setup_furnishings() -> void:
 			mesh.material_override = finish
 		if title.begins_with("Workstation |") and "light" not in title.to_lower():
 			var ceramic := StandardMaterial3D.new()
-			ceramic.albedo_color = Palette.DESK_TOP if "top" in title else Palette.DESK_EDGE
+			# The upward-facing porcelain catches both softboxes. Lower its
+			# reflectance locally while keeping the vertical bridge unchanged.
+			ceramic.albedo_color = Palette.DESK_EDGE
+			if "ceramic top" in title:
+				ceramic.albedo_color = Palette.DESK_TOP.darkened(0.24)
+				ceramic.metallic_specular = 0.18
 			if "rim" in title or "seam" in title: ceramic.albedo_color = Palette.LAB_TRIM
 			ceramic.roughness = 0.82
 			mesh.material_override = ceramic
@@ -916,10 +942,9 @@ func _setup_furnishings() -> void:
 			mesh.hide()
 	_rounded("Handbook | pages", Vector3(-1.71,1.55,3.05), Vector3(1.08,0.15,0.76), Color("c2baa2"),0.035)
 	for y in [1.46,1.65]:
-		_rounded("Handbook | cloth cover", Vector3(-1.71,y,3.05), Vector3(1.19,0.045,0.84),Color("234c58"),0.055)
-	var cover := model.find_child("Handbook | cloth cover",true,false) as MeshInstance3D
-	var cloth := cover.material_override as StandardMaterial3D
-	cloth.normal_enabled = true; cloth.normal_texture = texture; cloth.roughness = 0.95
+		var cover := _rounded("Handbook | cloth cover", Vector3(-1.71,y,3.05), Vector3(1.19,0.045,0.84),Color("234c58"),0.055)
+		var cloth := cover.material_override as StandardMaterial3D
+		cloth.normal_enabled = true; cloth.normal_texture = texture; cloth.roughness = 0.95
 	_cylinder("Handbook | rounded spine",Vector3(-2.26,1.55,3.05),0.105,0.78,Color("234c58")).rotation_degrees.x = 90
 	for y in [1.50,1.53,1.56,1.59]:
 		_box("Handbook | page edge",Vector3(-1.69,y,3.433),Vector3(1.0,0.006,0.004),Color("8d8b7e"))
@@ -928,18 +953,20 @@ func _setup_furnishings() -> void:
 	for x in [2.90,3.14,3.38]:
 		var knob := _cylinder("Settings | rotary dial",Vector3(x,1.73,2.91),0.08,0.15,Color("23343c"))
 		(knob.material_override as StandardMaterial3D).metallic = 0.55
-		_cylinder("Settings | dial cap",Vector3(x,1.81,2.91),0.065,0.012,Color("b3bbb8"))
+		_cylinder("Settings | dial cap",Vector3(x,1.81,2.91),0.065,0.012,Color("899491"))
 		_box("Settings | dial index",Vector3(x,1.82,2.89),Vector3(0.012,0.006,0.055),Color("28363b"))
 	var indicator := _cylinder("Settings | power indicator",Vector3(3.45,1.663,3.16),0.022,0.014,Color("8ed8c5"))
 	var indicator_material := indicator.material_override as StandardMaterial3D
 	indicator_material.emission_enabled = true; indicator_material.emission = Color("8ed8c5")
 	_rounded("Letter | tray base",Vector3(2.06,1.44,3.02),Vector3(1.18,0.055,0.9),Palette.LAB_TRIM,0.07)
 	for x in [1.49,2.63]:
-		_rounded("Letter | tray lip",Vector3(x,1.50,3.02),Vector3(0.05,0.12,0.9),Palette.DESK_EDGE,0.02)
-	_box("Letter | envelope",Vector3(2.06,1.485,3.03),Vector3(0.91,0.023,0.62),Palette.LAB_LIGHT)
+		_rounded("Letter | tray lip",Vector3(x,1.50,3.02),Vector3(0.05,0.12,0.9),Color("82999c"),0.02)
+	var letter := _box("Letter | envelope",Vector3(2.06,1.485,3.03),Vector3(0.91,0.023,0.62),Color("baaf95"))
+	(letter.material_override as StandardMaterial3D).metallic_specular = 0.18
 	for side in [-1.0,1.0]:
-		var fold := _box("Letter | envelope fold",Vector3(2.06+side*0.20,1.499,2.99),Vector3(0.47,0.004,0.012),Palette.LAB_INK_SOFT)
-		fold.rotation.y = side * -0.5
+		var fold := _box("Letter | envelope fold",Vector3(2.06+side*0.22,1.50,2.93),Vector3(0.56,0.005,0.022),Color("6d6252"))
+		fold.rotation.y = side * 0.66
+	_cylinder("Letter | seal", Vector3(2.06,1.508,3.10),0.055,0.014,Color("324954"))
 	# Passive equipment is outside the journey board's clickable/focus bounds.
 	for x in [-5.65,-4.60]:
 		_cylinder("Equipment | upright",Vector3(x,2.52,-0.35),0.045,2.60,Color("7f8c8c"))
@@ -985,8 +1012,9 @@ func _setup_furnishings() -> void:
 	# A shaded metal lamp and an actual shadowed pool, without covering the glass.
 	_cylinder("Lamp | foot",Vector3(-2.48,1.49,2.85),0.25,0.08,Color("303d43"))
 	_cylinder("Lamp | stem",Vector3(-2.48,2.19,2.85),0.035,1.36,Palette.LAB_TRIM)
-	var shade := _cylinder("Lamp | shade",Vector3(-2.48,2.88,2.85),0.32,0.24,Palette.DESK_EDGE)
-	(shade.mesh as CylinderMesh).top_radius = 0.16
+	var shade := _cylinder("Lamp | shade",Vector3(-2.48,2.88,2.85),0.32,0.24,Palette.DESK_EDGE.darkened(0.17),0.16)
+	(shade.material_override as StandardMaterial3D).metallic_specular = 0.18
+	_cylinder("Lamp | trim",Vector3(-2.48,2.76,2.85),0.325,0.018,Palette.LAB_INK_SOFT)
 	var desk_light := SpotLight3D.new()
 	desk_light.light_color = Palette.LAB_WARM; desk_light.light_energy = 0.34
 	desk_light.spot_range = 2.7; desk_light.spot_angle = 51.0

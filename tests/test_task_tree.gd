@@ -68,6 +68,19 @@ func run() -> void:
 	root.add_child(scene)
 	await process_frame
 	check(scene.canvas.pan == camera_before,"Returning to the map preserves the camera")
+	scene._select("hardware_foundations/tutorial")
+	check(not scene.detail_status.text.contains("Test"), "Ordinary progress needs no Test disclaimer")
+	var mode: Node = root.get_node("GameMode")
+	var localization: Node = root.get_node("Localization")
+	var original: String = localization.current_locale()
+	mode.set_mode(&"test")
+	for locale: String in ["zh_CN", "en"]:
+		localization.set_locale(locale)
+		scene._select("hardware_foundations/tutorial")
+		check(scene.detail_status.text.contains("Test") and scene.detail_status.text.contains("Game") and not scene.selected.completed,
+			locale + " Test wiring distinguishes temporary practice from saved Game marks")
+	mode.set_mode(&"game")
+	localization.set_locale(original)
 	scene.queue_free()
 	await process_frame
 	# Exercise the same pending route consumed by the ordinary host; no unlock mutation.

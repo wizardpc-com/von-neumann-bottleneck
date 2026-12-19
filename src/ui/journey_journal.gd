@@ -146,10 +146,10 @@ func _build() -> void:
 	add_child(handbook)
 
 
-func open() -> void:
+func open(from_wall: bool = false) -> void:
 	if PlaytestData._feedback_visible or get_viewport().gui_is_dragging(): return
 	if not visible: previous_focus = get_viewport().gui_get_focus_owner()
-	_refresh()
+	_refresh(from_wall)
 	show()
 	preload("res://src/ui/ui_motion.gd").reveal(get_child(1))
 	region_selector.grab_focus()
@@ -176,11 +176,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _refresh() -> void:
+func _refresh(from_wall: bool = false) -> void:
 	rows = TaskNavigation.game_journey_tasks()
 	core_records = PersonalRecords.snapshot(TaskNavigation.game_tasks())
 	saved_work_state = CandidateFiles.read_session(CreationSession.launch_path(), CreationSession.decode)
-	_refresh_works()
+	_refresh_works("", from_wall)
 	title_label.text = _copy("旅程档案", "Journey journal")
 	var done: int = 0
 	for row: Dictionary in rows:
@@ -363,12 +363,15 @@ func _saved_works() -> Array:
 	return saved_work_state.get("data", {}).get("works", []) if saved_work_state.get("ok", false) else saved_work_state.get("readonly_works", [])
 
 
-func _refresh_works(selected_id: String = "") -> void:
-	if selected_id.is_empty() and work_selector.selected >= 0:
+func _refresh_works(selected_id: String = "", from_wall: bool = false) -> void:
+	if selected_id.is_empty() and not work_selector.disabled and work_selector.selected >= 0:
 		selected_id = str(work_selector.get_item_metadata(work_selector.selected))
 	work_selector.clear()
 	var recovery: bool = not saved_work_state.get("ok", false)
-	for work: Dictionary in _saved_works():
+	var works := _saved_works()
+	if from_wall and selected_id.is_empty() and not recovery and not works.is_empty():
+		selected_id = str(works[-1].id)
+	for work: Dictionary in works:
 		var prefix: String = _copy("只读恢复 · ", "Read-only recovery · ") if recovery else _copy("已保存 · ", "Saved · ")
 		work_selector.add_item(prefix + str(work.get("name", _copy("未命名作品", "Untitled work"))) + " · " + str(work.id).left(12))
 		work_selector.set_item_metadata(work_selector.item_count - 1, str(work.id))

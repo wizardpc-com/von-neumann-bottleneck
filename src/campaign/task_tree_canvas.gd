@@ -181,23 +181,27 @@ func _draw_edge(task: Dictionary,dep: String,recommended: bool) -> void:
 		draw_colored_polygon(PackedVector2Array([b,b+Vector2(-arrow,-arrow*0.6),b+Vector2(-arrow,arrow*0.6)]),color)
 
 # Shapes follow the world camera; glyphs are rasterized at their final screen size.
+func _compact_title(task: Dictionary) -> String:
+	var names: Array = SHORT_TITLES.get(task.id, [])
+	if names.is_empty(): return task.title
+	var name_text: String = names[0 if Localization.current_locale().begins_with("zh") else 1]
+	var number: String = str(task.get("number", ""))
+	return name_text if number.is_empty() else number + " " + name_text
+
 # At overview scale, region titles and node shapes provide orientation. Tiny task
 # text is omitted; hovering or selecting still exposes the complete title.
 func node_text_layout(task: Dictionary) -> Dictionary:
 	var rect := Rect2(positions[task.key]*magnification+pan,NODE_SIZE*magnification)
 	if magnification<0.34: return {}
 	var compact: bool = magnification<0.62
-	var names: Array = SHORT_TITLES.get(task.id,[task.title,task.title])
-	var number: String = str(task.get("number", ""))
-	if not number.is_empty() and SHORT_TITLES.has(task.id): names = [number + " " + str(names[0]), number + " " + str(names[1])]
-	var title: String = names[0 if Localization.current_locale().begins_with("zh") else 1] if compact else task.title
+	var title: String = _compact_title(task) if compact else task.title
 	var font_size: int = 14 if compact else maxi(16,roundi(18*magnification))
 	var inset: float = maxf(7,12*magnification)
 	var width: float = rect.size.x-2*inset
 	var font: Font = get_theme_default_font()
 	# Preserve the identifying words instead of truncating a repeated chapter prefix.
-	if font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>width:
-		title=names[0 if Localization.current_locale().begins_with("zh") else 1]
+	if not compact and font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>width:
+		title = _compact_title(task)
 	title=_fit_text(title,font,font_size,width)
 	var baseline: float = (rect.size.y-font.get_height(font_size))*0.5+font.get_ascent(font_size) if compact else 31*magnification
 	return {"rect":rect,"title":title,"font_size":font_size,"width":width,
@@ -376,7 +380,7 @@ func matching_keys() -> Array[String]:
 	return matches
 
 func _matches(task: Dictionary) -> bool:
-	return query in String(task.title).to_lower() or query in String(task.key).to_lower()
+	return query in String(task.title).to_lower() or query in String(task.key).to_lower() or query in _compact_title(task).to_lower()
 
 func _save() -> void:
 	TaskNavigation.camera = pan

@@ -210,7 +210,8 @@ func _build_laboratory(background: Control, surface: Control) -> void:
 	laboratory.quit_requested.connect(_quit_game)
 	laboratory.handbook_requested.connect(func() -> void: terminology_handbook.open_handbook())
 	laboratory.new_game_requested.connect(_open_new_game_confirmation)
-	laboratory.works_requested.connect(_open_journey_journal)
+	# The globe and terminal also use this signal.
+	laboratory.works_requested.connect(func() -> void: _open_journey_journal(laboratory._page_origin == "works"))
 	laboratory.achievements_requested.connect(_open_hub_navigation)
 	if laboratory.terminal_pages != null:
 		options_resume_button.text = "返回 · Esc" if Localization.current_locale() != "en" else "Back · Esc"
@@ -359,10 +360,10 @@ func _open_observatory() -> void:
 			get_tree().change_scene_to_file(TaskNavigation.MAP_SCENE), CONNECT_DEFERRED)
 	journey_observatory.open()
 
-func _open_journey_journal() -> void:
+func _open_journey_journal(from_wall: bool = false) -> void:
 	if not is_instance_valid(journey_journal):
 		journey_journal = JournalType.new(); _add_home_page(journey_journal)
-	journey_journal.open()
+	journey_journal.open(from_wall)
 
 
 func _build_hub_navigation() -> void:

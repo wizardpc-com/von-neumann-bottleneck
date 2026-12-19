@@ -358,6 +358,8 @@ func _select(key: String) -> void:
 			detail_status.text += (" · 成果待确认；进入可用工作台检查存档提示。" if Localization.current_locale() != "en" else " · Saved work unconfirmed; inspect the available workbench's save notice.")
 		elif str(task.get("progress_source","")) == "session": detail_status.text = "可选临时探索；离开后不保留。" if Localization.current_locale() != "en" else "Optional temporary exploration; not retained after leaving."
 		elif task.has("progress_source") and task.completed: detail_status.text += " · "+("已保存方案重新验收" if Localization.current_locale() != "en" else "saved plan revalidated")
+		if GameMode.is_test_mode() and task.domain == "hardware_foundations":
+			detail_status.text += " · Test 接线练习仅本次有效。这里显示 Game 进度。" if Localization.current_locale() != "en" else " · Test practice is temporary. Marks show Game progress."
 		detail_status.add_theme_color_override("font_color",accent if task.unlocked else Color("acb9cb"))
 		var text: String = task.body
 		if task.key == "chapter_2/capstone":

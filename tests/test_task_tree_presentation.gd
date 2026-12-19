@@ -3,6 +3,28 @@ var failures: Array[String] = []
 func _init() -> void: call_deferred("run")
 func check(value: bool,message: String) -> void:
 	if not value: failures.append(message)
+
+func check_compact_search(scene: Control, locale: String) -> void:
+	var canvas: Control = scene.canvas
+	var zoom: float = canvas.magnification
+	canvas.magnification = 0.60
+	for row: Dictionary in scene.rows:
+		var label: String = canvas.node_text_layout(row).title
+		if label.ends_with("…"): continue
+		canvas.set_search(label)
+		check(row.key in canvas.matching_keys(), "Missing visible label: " + locale + " " + label + " " + row.key)
+	canvas.magnification = zoom
+	var cases := {"两路选择":"hardware_foundations/selector", "存取指令":"hardware_foundations/load_store"} if locale == "zh_CN" else {
+		"2-2 Reuse":"chapter_2/nearby_storage", "1-2 Still Waiting":"chapter_1/cpu_speed", "  still WAITING  ":"chapter_1/cpu_speed"}
+	for term: String in cases:
+		scene.search.text = term
+		scene.search.text_changed.emit(term)
+		check(cases[term] in canvas.matching_keys(), "Missing compact search result: " + term)
+		scene.search.text_submitted.emit(term)
+		check(scene.selected.key == cases[term] and scene.enter_button.disabled, "Search must only inspect a locked task: " + term)
+	scene.search.clear()
+	scene.search.text_changed.emit("")
+
 func run() -> void:
 	var localization: Node = root.get_node("Localization")
 	for locale: String in ["zh_CN","en"]:
@@ -50,6 +72,7 @@ func run() -> void:
 		var before_zoom: float=canvas.magnification
 		canvas._zoom_at(canvas.size/2,1.12)
 		check(is_equal_approx(canvas.magnification,before_zoom*1.12),"First overview zoom does not jump to an old hard-coded minimum")
+		check_compact_search(scene, locale)
 		canvas.locate(scene.rows[0].key)
 		var motion := InputEventMouseMotion.new()
 		motion.position=canvas.positions[scene.rows[0].key]*canvas.magnification+canvas.pan+Vector2(20,20)

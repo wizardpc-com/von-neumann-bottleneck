@@ -1424,8 +1424,13 @@ func _show_level_completion(level_id: StringName) -> void:
 		&"hardware.completion.continue" if has_next else &"hardware.prologue.back_map"
 	)
 	level_completion_overlay.return_button.text = _t(&"hardware.prologue.back_map")
-	# The chapter-end primary action may open feedback before returning.
-	level_completion_overlay.return_button.visible = has_next or level_id == &"load_store"
+	level_completion_overlay.return_button.visible = has_next
+	if level_id == &"load_store":
+		var map_label: String = _t(&"hardware.toolbar.level_map" if TaskNavigation.from_tree else &"hardware.prologue.back_map")
+		var offers_feedback: bool = playtest_feedback_overlay != null and playtest_feedback_overlay.questionnaire_enabled
+		level_completion_overlay.continue_button.text = _t(&"playtest.chapter_feedback.title") if offers_feedback else map_label
+		level_completion_overlay.return_button.text = map_label
+		level_completion_overlay.return_button.visible = offers_feedback
 	if level_id == &"tutorial":
 		level_completion_overlay.return_button.text = "回到实验室" if Localization.current_locale() != "en" else "Back to the lab"
 		if not GameMode.is_test_mode():

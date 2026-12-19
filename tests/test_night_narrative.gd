@@ -145,6 +145,13 @@ func run() -> void:
 	check(main.completed_levels.get(&"tutorial", false) and not main.level_completion_overlay.visible, "Revisit does not re-award the narrative or completion")
 	check(snapshot() == earned, "Resume preserves the earned save authority")
 	for locale: bool in [false, true]:
+		var failure_card: Dictionary = Catalog.task_context(&"chapter_2", &"cache_failure", locale)
+		var action: String = failure_card.action
+		var verify: String = failure_card.verify
+		check(action.contains("misses" if locale else "未命中") and action.contains("evictions" if locale else "淘汰"),
+			"2-3 directs players to the misses and evictions in its all-miss trace")
+		check(verify.contains("explanation" if locale else "原因") and verify.contains("finding" if locale else "调查发现"),
+			"2-3 requires a judgment and opening the finding, beyond running the test")
 		check(Catalog.completion_response(&"chapter_1", &"cpu_speed", locale).length() > 0, "Representative middle-game response is available in both languages")
 		check(Catalog.completion_response(&"unknown", &"tutorial", locale).is_empty(), "Unknown task identity cannot borrow a tutorial claim")
 	if navigation.candidate_journey_enabled():

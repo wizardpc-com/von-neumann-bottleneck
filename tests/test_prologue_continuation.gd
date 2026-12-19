@@ -45,9 +45,28 @@ func run() -> void:
 	main._show_level_completion(&"tutorial")
 	check(main.level_completion_overlay.continue_button.text == main._t(&"hardware.completion.continue"),"Available core successor keeps Continue wording")
 	check(main.level_completion_overlay.return_button.visible,"Core continuation retains the separate return-to-tree choice")
-	main._show_level_completion(&"load_store")
-	check(main.level_completion_overlay.return_button.visible,"Chapter-end feedback retains its direct-return alternative")
-	main._dismiss_level_completion()
+	var nav: Node = root.get_node("TaskNavigation")
+	var from_tree: bool = nav.from_tree
+	var feedback_enabled: bool = main.playtest_feedback_overlay.questionnaire_enabled
+	var overlay: Control = main.get("level_completion_overlay")
+	var level_feedback_enabled: bool = overlay.questionnaire_enabled
+	for journey: bool in [false, true]:
+		nav.from_tree = journey
+		var map_label: String = main._t(&"hardware.toolbar.level_map" if journey else &"hardware.prologue.back_map")
+		for enabled: bool in [true, false]:
+			main.playtest_feedback_overlay.questionnaire_enabled = enabled
+			overlay.questionnaire_enabled = enabled
+			main._show_level_completion(&"load_store")
+			check(overlay.continue_button.is_visible_in_tree() and not overlay.continue_button.disabled, "Chapter end always has a usable primary action")
+			if enabled:
+				check(overlay.continue_button.text == main._t(&"playtest.chapter_feedback.title") and overlay.continue_button.text != map_label, "Chapter check-in names its destination separately from the map")
+				check(overlay.return_button.is_visible_in_tree() and not overlay.return_button.disabled and overlay.return_button.text == map_label, "Chapter-end feedback retains its direct-return alternative")
+			else:
+				check(overlay.continue_button.text == map_label and not overlay.return_button.visible, "Without a questionnaire only one action returns to the correct map")
+			main._dismiss_level_completion()
+	nav.from_tree = from_tree
+	main.playtest_feedback_overlay.questionnaire_enabled = feedback_enabled
+	overlay.questionnaire_enabled = level_feedback_enabled
 	var scroll := ScrollContainer.new()
 	scroll.size = Vector2(320,220)
 	root.add_child(scroll)

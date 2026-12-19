@@ -229,8 +229,8 @@ const TASK_CONTEXTS := {
 		"分别跑一次「直接取」和「用缓存」，比较命中和远取。缓存由硬件自己管理。", "Record the required direct and reuse observations. Hardware rules manage Cache contents; do not place them manually.",
 		"命中的那几次，数据不用再从 RAM 搬来。", "On a Cache hit, the data no longer needs another trip from RAM."],
 	"chapter_2/cache_failure": [
-		"观察有Cache却仍然等待的运行，寻找对应的命中与淘汰记录。", "Inspect a run that still waits despite Cache, including its hit and eviction records.",
-		"运行一次，从命中和淘汰记录里找出为什么还在等。", "Support the task judgment with a valid run; current controls do not describe an older receipt.",
+		"运行正式测试，查看未命中和淘汰记录。为什么有了缓存还要等？", "Run the official test and inspect misses and evictions. Why does the CPU still wait with Cache?",
+		"根据记录选出原因，回放结束后打开调查发现。", "Choose the explanation supported by the trace, then open the finding after playback ends.",
 		"有缓存不等于有用：有用的数据可能已经被挤走了。", "You distinguished having Cache from retaining useful data, making failed reuse explainable evidence."],
 	"chapter_2/access_order": [
 		"调整循环先后，点「应用程序」再运行；比较取数次数和总周期。", "Change the loop order, Apply program, then run. Compare data requests and total cycles.",
@@ -309,7 +309,7 @@ const TASK_CONTEXTS := {
 		"两张订单都从空缓存开始，各自达标。", "Both orders start with cold Cache and must independently meet their public limits.",
 		"同一份表示，既能整段扫描，也能挑着读。", "One usable representation now serves both dense and sparse access."],
 	"representation/prepare_once": [
-		"用同一分块方案，分别服务一次短读和八次完整扫描。", "Use one block plan for a short read and eight full scans.",
+		"两单共用分块方案。一单由一位客户读一个字节，另一单由八位客户各扫一遍。每单只准备一次，每位客户从空缓存开始。", "Use one block plan for both orders. One client reads a byte. In the other order, eight clients each scan the full asset. Prepare once per order. Each client starts with an empty cache.",
 		"两张订单的总周期与存储均达标，各自计一次准备。", "Meet both orders' time and storage limits. Each pays preparation once.",
 		"准备和服务的成本合在一起，才知道这次整理值不值得。", "Preparation and service costs together show whether this rearrangement pays off."],
 	"representation/cross_assets": [

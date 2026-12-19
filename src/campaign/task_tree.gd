@@ -129,7 +129,7 @@ func _ready() -> void:
 	view_buttons.hide()
 	list_button=Button.new(); list_button.name="JourneyTaskListButton"; list_button.text="章节任务" if Localization.current_locale() != "en" else "Chapter tasks"
 	list_button.custom_minimum_size.y=42; list_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL; list_button.toggle_mode=true
-	list_button.pressed.connect(_show_list); view_buttons.add_child(list_button)
+	list_button.pressed.connect(_show_list.bind(false)); view_buttons.add_child(list_button)
 	detail_button=Button.new(); detail_button.name="JourneyTaskDetailButton"; detail_button.text="任务详情" if Localization.current_locale() != "en" else "Task details"
 	detail_button.custom_minimum_size.y=42; detail_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL; detail_button.toggle_mode=true
 	detail_button.pressed.connect(_show_detail); view_buttons.add_child(detail_button)
@@ -437,10 +437,11 @@ func _task_link(container: Node,task: Dictionary,prefix: String = "") -> void:
 	button.pressed.connect(func() -> void: _select_and_locate(key))
 	container.add_child(button)
 
-func _show_list() -> void:
+func _show_list(refresh: bool = true) -> void:
 	detail_panel.show()
 	view_buttons.visible = not search.text.strip_edges().is_empty()
-	_refresh_task_list()
+	# Opening a result changes the chapter, but the global matches and scroll position still apply.
+	if refresh or not view_buttons.visible: _refresh_task_list()
 	list_view.show()
 	detail_view.hide()
 	list_button.button_pressed=true
@@ -464,7 +465,9 @@ func _choose_region(region: int) -> void:
 func _on_search_changed(value: String) -> void:
 	canvas.set_search(value)
 	if not value.strip_edges().is_empty(): _show_list()
-	elif list_view.visible: _refresh_task_list()
+	else:
+		view_buttons.hide()
+		if list_view.visible: _refresh_task_list()
 
 func _region_title(region: int) -> String:
 	if region < 0: return "整个旅程" if Localization.current_locale() != "en" else "Whole journey"

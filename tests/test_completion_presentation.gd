@@ -29,7 +29,40 @@ func partition(ends: Array, codecs: Array) -> Array[Dictionary]:
 		start = int(ends[i])
 	return result
 
+func check_card_reentry() -> void:
+	var reduced: Variant = ProjectSettings.get_setting("game/reduced_motion")
+	ProjectSettings.set_setting("game/reduced_motion", false)
+	var card: Control = load("res://src/ui/level_completion_overlay.gd").new()
+	root.add_child(card)
+	var prior: Array[Tween] = get_processed_tweens()
+	card.present(&"tutorial", "A", "First", "", &"hardware_foundations", false)
+	var entry: Array[Tween] = []
+	for tween: Tween in get_processed_tweens():
+		if tween not in prior: entry.append(tween)
+	check(not entry.is_empty(), "Normal completion starts its entry animation")
+	ProjectSettings.set_setting("game/reduced_motion", true)
+	card.present(&"tutorial", "B", "Second", "", &"hardware_foundations", false)
+	for tween: Tween in entry:
+		check(not tween.is_valid(), "Reopening cancels the previous card's animation")
+	check(card.emblem.progress == 1.0 and card.panel.modulate.a == 1.0, "Reduced motion shows the final emblem immediately")
+	ProjectSettings.set_setting("game/reduced_motion", false)
+	prior = get_processed_tweens()
+	card.present(&"tutorial", "C", "Third", "", &"hardware_foundations", false)
+	entry = get_processed_tweens()
+	# UiMotion skips fades under --script. Supply an in-flight panel fade for dismissal.
+	var fade: Tween = card.panel.create_tween()
+	card.panel.modulate.a = 0.5
+	card.panel.set_meta("reveal_tween", fade)
+	fade.tween_property(card.panel, "modulate:a", 1.0, 0.2)
+	card.dismiss()
+	check(not fade.is_valid() and card.panel.modulate.a == 1.0, "Dismissal cancels the panel fade and restores opacity")
+	for tween: Tween in entry:
+		if tween not in prior: check(not tween.is_valid(), "Dismissal stops pending card animation")
+	card.free()
+	ProjectSettings.set_setting("game/reduced_motion", reduced)
+
 func run() -> void:
+	check_card_reentry()
 	var snapshot: Dictionary = full_snapshot()
 	var before: Dictionary = snapshot.duplicate(true)
 	for english: bool in [false,true]:

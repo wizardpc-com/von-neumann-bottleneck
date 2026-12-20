@@ -48,20 +48,33 @@ func run() -> void:
 	scene.evidence_tabs.current_tab = 0; scene.select_run(0)
 	var verdict_before: String = scene.measured_verdict.text
 	scene.notice_key = "saved"; scene.status.text = scene.session_notice()
-	check(scene.measured_verdict.text == verdict_before and scene.measured_verdict.text.contains("未达标"),"Save notice cannot replace selected measurement verdict")
+	check(scene.status.text.contains("已保存") and scene.measured_verdict.text == verdict_before and scene.measured_verdict.text.contains("未达标"),"Save notice cannot replace selected measurement verdict")
 	scene.select_run(0)
 	check(scene.response_chart.first_responses == [89,180,271,362],"Who waits remains based on actual baseline first responses")
 	var edited: Dictionary = Model.initial_plan(); edited.slots = 4
 	scene.edit(edited,0)
+	check(scene.status.text.contains("草稿已改") and scene.measured_verdict.text == verdict_before,"Draft feedback replaces the live status without changing the selected measurement")
 	check(scene.draft_source.text.contains("4状态槽") and scene.measured_source.text.contains("1状态槽"),"Draft and selected measured plan show independent slot counts")
 	for en: bool in [false,true]:
 		scene.english = en; scene.build(); scene.hint_open = true; scene.refresh_mission()
 		await process_frame; await process_frame
 		check(not scene.mission.text.contains("512") and scene.mission.text.contains("600B"),"Main mission keeps current contract; shared rules move to specification")
 		check(scene.measured_source.text.contains("Draft") if en else scene.measured_source.text.contains("草稿"),"Edited draft never masquerades as measured source")
+		if en:
+			check(scene.draft_source.text.contains("24 groups / 4 slots;") and scene.measured_source.text.begins_with("Measured source: 24 groups / 1 slot · "),"Draft and measured source use their own slot counts")
+			check(scene.measured_verdict.text.begins_with("Record 1 · Limits unmet · No Task 1 successful plan retained\n") and scene.next_button.text == "Continue Task 2","Record, retained task and next task numbers are separate words")
+			var feedback := "Cycles 2204, limit 1420 (+784) · State traffic 3168 B, limit 600 B (+2568 B)"
+			check(scene.measured_verdict.text.get_slice("\n",1) == feedback,"Baseline limits and excesses keep their measured units: "+scene.measured_verdict.text)
+			scene.select_run(0)
+			await process_frame
+			check(scene.status.text == feedback and scene.plan.slots == 4,"Selecting record 1 shows measured limits without restoring its draft: "+scene.status.text)
+			check(scene.status.get_line_count() == 1,"The entire baseline feedback fits the single-line editor status at 720p")
+			check(scene.summary.text == "Total 2204 cycles · state traffic 3168 B · peak 266 B\nScore error 0 · final-state error 0","Overview separates quantities, units and both errors")
 		scene.show_measured_bill(); await process_frame; await process_frame
 		var review := scene.get_node("MeasuredBillReview") as AcceptDialog
 		var text: String = review.get_node("ReviewContent").text
+		if en:
+			check(review.title == "Record 1 · Measured bill" and text.contains("state traffic 3168 B · peak 266 B") and text.contains("Score error 0 · final-state error 0"),"Measured bill and overview agree on record, byte units and both errors")
 		check(text.contains("2204") and text.contains("3168") and text.contains("[89, 180, 271, 362]"),"Complete bill retains baseline costs and all response coordinates")
 		check(text.contains("flush") and text.contains("264") and text.contains("576") and text.contains("784") and text.contains("2568"),"Complete bill retains final archive, compute cost, flush and precise failure feedback")
 		check(text.contains("Draft") if en else text.contains("草稿"),"Bill explicitly identifies selected measured plan after draft edits")
@@ -130,7 +143,7 @@ func run() -> void:
 	exact.representations = ["rle64","rle64","raw64","raw64"]
 	scene.edit(exact,0); scene.run_current(); scene.next_button.pressed.emit(); await process_frame
 	check(scene.task == 2 and scene.next_button.disabled and not scene.support_plans.has(2),"Compatible Task2 record cannot grant Task3 support by inspection")
-	check(scene.measured_verdict.text.contains("Limits met") and scene.measured_verdict.text.contains("No Task3"),"Verdict distinguishes compatible old measurement from unearned contract")
+	check(scene.measured_verdict.text.contains("Limits met") and scene.measured_verdict.text.contains("No Task 3"),"Verdict distinguishes compatible old measurement from unearned contract")
 	scene.continue_service(); check(not scene.has_node("ServiceReview"),"Direct continuation refuses unearned closure")
 	scene.edit(exact,0); scene.run_current()
 	check(scene.has_service_closure(),"Three actually accepted plans earn service closure")

@@ -138,6 +138,7 @@ var clock_period_control: SpinBox
 var mode_selector: GameModeSelectorType
 var fullscreen_button: FullscreenButtonType
 var trace_progress: ProgressBar
+var playback_footer: MarginContainer
 var official_run_button: Button
 var debug_run_button: Button
 var result_label: Label
@@ -204,6 +205,11 @@ func _ready() -> void:
 	_build_interface()
 	terminology_handbook = TerminologyHandbookType.new()
 	add_child(terminology_handbook)
+	var handbook_button: Button = terminology_handbook.entry_button
+	var reserve_handbook := func() -> void:
+		playback_footer.add_theme_constant_override("margin_right", ceili(handbook_button.size.x))
+	handbook_button.resized.connect(reserve_handbook)
+	reserve_handbook.call()
 	LocalityChapter.progression_changed.connect(_on_chapter_progression_changed)
 	GameMode.mode_changed.connect(_on_game_mode_changed)
 	_show_chapter_map()
@@ -889,10 +895,10 @@ func _build_program_instrument() -> Control:
 	program_explanation_label.add_theme_font_size_override("normal_font_size", 15)
 	panel.add_child(program_explanation_label)
 	# Editing and applying stay ahead of optional syntax/strategy reference.
-	panel.move_child(editor,1)
+	panel.move_child(editor,0)
+	panel.move_child(apply_program_button,1)
 	panel.move_child(program_validation_label,2)
 	panel.move_child(program_apply_label,3)
-	panel.move_child(apply_program_button,4)
 	panel.move_child(program_effect_label,5)
 	program_run_label = Label.new()
 	program_run_label.text = _t(&"program.receipt.not_executed_starter")
@@ -947,26 +953,25 @@ func _build_test_bench_instrument() -> Control:
 	result_label = Label.new()
 	result_label.text = _t(&"state.not_run")
 	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result_label.add_theme_font_size_override("font_size", 18)
+	result_label.add_theme_font_size_override("font_size", 20)
 	run_comparison_label = RichTextLabel.new()
 	run_comparison_label.bbcode_enabled = true
 	run_comparison_label.fit_content = true
 	run_comparison_label.scroll_active = false
 	run_comparison_label.add_theme_font_size_override("normal_font_size", 18)
 	run_comparison_label.hide()
-	panel.add_child(run_comparison_label)
-	panel.move_child(run_comparison_label, 0)
 	panel.add_child(result_label)
 	result_budget = preload("res://src/ui/cycle_budget_bar.gd").new()
 	result_budget.name = "CycleBudget"
 	result_budget.hide()
-	panel.add_child(result_budget)
 	result_trace_button = Button.new()
 	result_trace_button.name = "CurrentRunTraceButton"
 	result_trace_button.text = _t(&"chapter2.result.inspect_fetch")
 	result_trace_button.hide()
 	result_trace_button.pressed.connect(_inspect_result_trace)
 	panel.add_child(result_trace_button)
+	panel.add_child(run_comparison_label)
+	panel.add_child(result_budget)
 	test_evidence_button = Button.new()
 	test_evidence_button.name = "TestBenchEvidenceButton"
 	test_evidence_button.hide()
@@ -1040,7 +1045,12 @@ func _build_profiler_instrument() -> Control:
 	profiler_tree.set_column_title(0, _t(&"profiler.column.evidence"))
 	profiler_tree.set_column_title(1, _t(&"profiler.column.value"))
 	profiler_tree.set_column_expand(0, true)
-	profiler_tree.set_column_custom_minimum_width(1, 100)
+	profiler_tree.set_column_expand(1, false)
+	var value_font: Font = get_theme_font("font", "Tree")
+	var block_width: float = value_font.get_string_size(
+		_t(&"chapter2.profiler.tree.data_block", [0]), HORIZONTAL_ALIGNMENT_LEFT, -1, get_theme_font_size("font_size", "Tree")
+	).x
+	profiler_tree.set_column_custom_minimum_width(1, maxi(100, ceili(block_width) + 12))
 	profiler_tree.hide_root = true
 	profiler_tree.custom_minimum_size.y = 245.0
 	profiler_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1141,11 +1151,16 @@ func _build_playback_panel() -> Control:
 	run_summary_label.add_theme_color_override("font_color", ACCENT)
 	run_summary_label.hide()
 	content.add_child(run_summary_label)
+	# The handbook shares the lower right corner with the caption and progress bar.
+	playback_footer = MarginContainer.new()
+	content.add_child(playback_footer)
+	var footer_rows := VBoxContainer.new()
+	playback_footer.add_child(footer_rows)
 	playback_label = Label.new()
 	playback_label.text = _t(&"trace.playback.empty")
 	playback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	playback_label.add_theme_color_override("font_color", MUTED)
-	content.add_child(playback_label)
+	footer_rows.add_child(playback_label)
 	trace_progress = ProgressBar.new()
 	trace_progress.min_value = 0.0
 	trace_progress.max_value = 100.0
@@ -1154,7 +1169,7 @@ func _build_playback_panel() -> Control:
 	trace_progress.custom_minimum_size.y = 9.0
 	trace_progress.add_theme_stylebox_override("background", _stylebox(Color("0b111d"), 4))
 	trace_progress.add_theme_stylebox_override("fill", _stylebox(ACCENT, 4))
-	content.add_child(trace_progress)
+	footer_rows.add_child(trace_progress)
 	preload("res://src/ui/instrument_theme.gd").tool_row(controls)
 	return panel
 
@@ -1268,6 +1283,10 @@ func _start_level(level_id: StringName) -> void:
 		_t(&"device.test_bench.detail", [target_cycles]) if target_cycles > 0
 		else _t(&"chapter2.test_bench.observation_detail")
 	)
+	if current_level.completion_kind == &"cache_exploration":
+		workbench_goal_label.text = _t(&"chapter2.workbench.nearby_goal")
+		test_goal_label.text = _t(&"chapter2.test_bench.nearby_goal")
+		device_detail_labels[&"TestBench"].text = _t(&"chapter2.level_type.exploration")
 	device_detail_labels[&"TestBench"].tooltip_text = test_goal_label.text
 	debug_data_label.text = _t(&"chapter2.test_bench.official_data", [current_pass_count])
 
@@ -1300,7 +1319,7 @@ func _start_level(level_id: StringName) -> void:
 	_update_history_label()
 	_configure_mission()
 	_update_notebook()
-	if &"cache" in current_level.get("tools", []):
+	if &"cache" in current_level.get("tools", []) and not (level_id == &"capstone" and _capstone_decisions_locked()):
 		_open_instrument(&"cache")
 	_open_instrument(&"mission")
 
@@ -1608,6 +1627,16 @@ func _refresh_live_action(complete: bool) -> void:
 	var target_cycles: int = int(current_level.get("target_cycles", 0))
 	if complete or current_level_id.is_empty():
 		text = ""
+	elif current_level_id == &"nearby_storage":
+		var records: Array = _completion_receipts()
+		if _pending_review_ready():
+			text = "Open the finding to review both runs." if en else "打开调查发现，回看两份记录。"
+		elif pending_completion_review:
+			text = "Finish playback to review both runs." if en else "完成回放，再回看两份记录。"
+		elif records.any(func(record: Variant) -> bool: return record.passed and record.bypass_cache):
+			text = "Direct run recorded. Run with one line of Nearby Storage." if en else "已有直接取数记录。选 1 行近处存储，运行正式测试。"
+		elif not records.is_empty() or not current_bypass_cache:
+			text = "Run without Nearby Storage to record direct reads." if en else "先选择不使用近处存储，运行正式测试，记录直接取数。"
 	elif is_instance_valid(editor) and editor.text != applied_program_source:
 		text = "The program has unapplied edits: press Apply Program first, then run." if en \
 			else "程序有未应用的修改：先点「应用程序」，再运行。"
@@ -1941,6 +1970,10 @@ func _load_strategy(source: String, strategy_name: String) -> void:
 
 
 func _on_program_changed() -> void:
+	# CodeEdit moves a line's background with its text when rows shift.
+	if highlighted_source_line > 0:
+		for line: int in editor.get_line_count():
+			editor.set_line_background_color(line, Color.TRANSPARENT)
 	program_dirty = editor.text != applied_program_source
 	_invalidate_current_run(_t(&"locality.status.program_changed"))
 	_validate_program_editor()
@@ -2255,7 +2288,6 @@ func _block_choice_name(lines: int, passes: int = 0) -> String:
 
 
 func _run_simulation(test_name: String) -> void:
-	if is_instance_valid(journey_context): journey_context.measurement_recorded()
 	if test_name!="Official Test Set": PlaytestData.record_action(&"chapter_2",current_level_id,&"debug_run_request")
 	if current_level_id.is_empty():
 		_set_status(_t(&"chapter2.status.select_level_first"), WARNING)
@@ -2288,6 +2320,7 @@ func _run_simulation(test_name: String) -> void:
 		program, data, current_cache_lines, test_name,
 		current_pass_count, current_block_lines, current_bypass_cache
 	)
+	if is_instance_valid(journey_context): journey_context.measurement_recorded()
 	for index: int in hierarchy_cache_labels.size():
 		hierarchy_cache_labels[index].visible = index < current_trace.cache_capacity_lines
 	device_nodes[&"Cache"].reset_size()
@@ -2356,6 +2389,9 @@ func _run_simulation(test_name: String) -> void:
 	result_budget.call("show_run", int(current_trace.metrics["total_cycles"]), int(current_trace.metrics.get("wait_cycles", 0)),
 		target_cycles if test_name == "Official Test Set" else 0, Localization.current_locale() == "en")
 	result_trace_button.visible = _result_trace_event_index() >= 0
+	# The measured result already includes the limit. Keep inspection above the fold.
+	test_goal_label.get_parent().move_child(test_goal_label, 2 if result_trace_button.visible else 0)
+	(result_label.get_parent().get_parent() as ScrollContainer).scroll_vertical = 0
 	var result_color: Color = BAD
 	if current_trace.passed:
 		result_color = GOOD if test_name != "Official Test Set" or current_goal_met or target_cycles <= 0 else WARNING
@@ -3468,6 +3504,7 @@ func _invalidate_current_run(reason: String) -> void:
 		cell.add_theme_stylebox_override("normal", _stylebox(PANEL_DARK, 3))
 	device_state_labels[&"Bus"].modulate = Color.WHITE
 	result_trace_button.hide()
+	test_goal_label.get_parent().move_child(test_goal_label, 0)
 	_reset_device_feedback()
 	device_state_labels[&"Profiler"].text = _t(&"state.no_trace")
 	device_state_labels[&"TestBench"].text = _t(&"state.not_run")
@@ -3511,7 +3548,7 @@ func _update_session_comparison(test_name: String) -> void:
 	var metrics: Dictionary = current_trace.metrics
 	var values: Array = [metrics.get("total_cycles", 0), metrics.get("wait_cycles", 0),
 		metrics.get("cache_hits", 0), metrics.get("cache_misses", 0), metrics.get("ram_bytes_transferred", 0)]
-	var locked: bool = _capstone_breakdown_locked()
+	var locked: bool = _capstone_breakdown_locked() or (current_level_id == &"nearby_storage" and not LocalityChapter.concept_unlocked(&"cache"))
 	run_summary_label.text = _t(&"s2.run.metrics_locked", values.slice(0,2)) if locked else _t(&"s2.run.metrics", values)
 	run_summary_label.show()
 	run_comparison_label.hide()

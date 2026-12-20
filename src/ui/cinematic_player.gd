@@ -16,6 +16,7 @@ static var _consumed: Dictionary = {}
 var clip_id: StringName
 var video: VideoStreamPlayer
 var skip_button: Button
+var _previous_focus: Control
 var _was_paused: bool = false
 var _owns_pause: bool = false
 var _finished: bool = false
@@ -71,6 +72,7 @@ static func present_once(host: Node, id: StringName) -> CinematicPlayer:
 
 
 func _ready() -> void:
+	_previous_focus = get_viewport().gui_get_focus_owner()
 	layer = 3000
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("cinematic_playback")
@@ -149,7 +151,17 @@ func _finish() -> void:
 	remove_from_group("cinematic_playback")
 	get_tree().paused = _was_paused
 	_owns_pause = false
+	restore_focus(_previous_focus, get_viewport())
 	finished.emit()
+
+
+static func restore_focus(target: Control, viewport: Viewport) -> void:
+	if viewport.gui_get_focus_owner() != null or not is_instance_valid(target):
+		return
+	if target.is_queued_for_deletion() or not target.is_visible_in_tree() or target.get_viewport() != viewport:
+		return
+	if target.focus_mode != Control.FOCUS_NONE and not (target is BaseButton and target.disabled):
+		target.grab_focus()
 
 
 func _exit_tree() -> void:

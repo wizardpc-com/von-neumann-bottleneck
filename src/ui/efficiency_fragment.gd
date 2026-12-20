@@ -70,7 +70,8 @@ func _ready() -> void:
 	add_child(toggle_button)
 	body = VBoxContainer.new()
 	body.name = "EfficiencyFragmentBody"
-	body.add_theme_constant_override("separation", 8)
+	# At 8 px spacing the identity, two English button rows and metric need 196 px in a 192 px viewport.
+	body.add_theme_constant_override("separation", 6)
 	add_child(body)
 	scope_label = _label(body, 14)
 	source_label = _label(body, 14)

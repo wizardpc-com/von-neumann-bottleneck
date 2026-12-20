@@ -1403,6 +1403,7 @@ func _refresh_events() -> void:
 		item.set_text(4,str(int(event.details.get("bytes",0))) if kind in ["fill","write"] else "0")
 		if index == selected_event: item.select(0)
 	if event_table.get_selected() == null and first != null: first.select(0)
+	if event_table.get_selected() != null: event_table.ensure_cursor_is_visible()
 	_event_selected()
 
 func _event_selected() -> void:

@@ -3020,6 +3020,9 @@ msgstr "Select a level from the map."
 msgid "chapter2.workbench.evidence_goal"
 msgstr "Goal · collect raw evidence and commit one explanation"
 
+msgid "chapter2.workbench.nearby_goal"
+msgstr "Goal · compare direct reads with Nearby Storage"
+
 msgid "chapter2.workbench.performance_goal"
 msgstr "Goal · correct result at ≤ %d cycles"
 
@@ -3091,6 +3094,9 @@ msgstr "Unavailable %d/%d · invalid investigation content."
 
 msgid "chapter2.test_bench.observation_goal"
 msgstr "OBSERVATION RUN\nComplete all passes correctly: %d. No cycle target."
+
+msgid "chapter2.test_bench.nearby_goal"
+msgstr "Compare both runs, then review the finding. Direct reads from 2-1 count."
 
 msgid "chapter2.test_bench.performance_goal"
 msgstr "PERFORMANCE RUN\nPasses to complete: %d. Stay within %d cycles."
@@ -5179,7 +5185,7 @@ msgid "exploration.delay.monitor"
 msgstr "Previous accepted sample · OUT = %s"
 
 msgid "hardware.palette.search"
-msgstr "Search name, purpose or abbreviation…"
+msgstr "Name, use or abbreviation…"
 
 msgid "hardware.palette.available"
 msgstr "This level"
@@ -5213,6 +5219,15 @@ msgstr "New blank design…"
 
 msgid "hardware.goal.selector"
 msgstr "S=0 selects A; S=1 selects B. Pass all 8 combinations."
+
+msgid "hardware.goal.selector4"
+msgstr "S1 S0 selects D0–D3 for OUT. S1 is the high bit."
+
+msgid "hardware.goal.parity"
+msgstr "Set ERROR to 1 only for an odd count of ones in D0–D3 and CHECK."
+
+msgid "hardware.goal.alarm"
+msgstr "FAULT sets ALARM. Hold it until CLEAR, which always wins."
 
 msgid "hardware.goal.delay"
 msgstr "On ACCEPT, output the previous DATA. Hold while paused."
@@ -5359,7 +5374,7 @@ msgid "overlap.synthesis.body"
 msgstr "Choose buffers or Cache and build the interior and schedule. Both routes can succeed; you need not use every tool.\n\nProcess each batch exactly once in order, then check both public workloads. In the second, transfers are slow and compute is fast. Would extra storage make the transfer engine faster?\n\nExplain and improve the bottleneck rather than forcing wait time to zero."
 
 msgid "overlap.edit_help"
-msgstr "Drag parts, connect, delete; Ctrl+Z (Cmd+Z on Mac) undoes. Command specs are in the handbook."
+msgstr "Drag to wire. %s undoes. See Handbook for commands."
 
 msgid "overlap.stale"
 msgstr "Design changed · rerun; the previous timeline is only a comparison."
@@ -6470,7 +6485,7 @@ msgid "settings.audio"
 msgstr "Sound"
 
 msgid "settings.sound"
-msgstr "Play sound effects"
+msgstr "Play sound effects and cinematic audio"
 
 msgid "settings.privacy"
 msgstr "Feedback and privacy"
@@ -6555,6 +6570,9 @@ msgstr "Workspace restored · run to check."
 
 msgid "save.failure.title"
 msgstr "Could not save"
+
+msgid "save.failure.changed"
+msgstr "The save on disk has changed. Export your current progress before reopening the game to keep both versions."
 
 msgid "save.failure.body"
 msgstr "Your latest changes are still in memory. Keep playing, export a recovery file to another location, or choose to quit without saving."
@@ -6702,13 +6720,13 @@ msgid "chapter2.history.observed_option"
 msgstr "%d cycles · cost %d · %s"
 
 msgid "settings.ambience"
-msgstr "Run ambience (sound prototype)"
+msgstr "Room music and run ambience"
 
 msgid "settings.ambience.steady"
 msgstr "Reduce sound dynamics"
 
 msgid "settings.ambience.help"
-msgstr "Optional preview in The Waiting Remains and the double-buffer task. Independent volume; silent in the background. Placeholder timbres, not final music."
+msgstr "Music plays in the lab room. Hear ambience during replays of The Waiting Remains and Taking Turns. Separate volume. Muted in the background."
 
 msgid "theme.opening"
 msgstr "Start by letting a signal through."

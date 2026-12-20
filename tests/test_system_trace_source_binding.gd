@@ -75,6 +75,11 @@ func run() -> void:
 			check(main.latest_receipt.canonical_signature() == receipt_signature and main.history_label.get_parsed_text() == history,locale+": draft editing preserves accepted receipt and cost history")
 			main.editor.text = source; main._on_program_changed()
 			check(step_to_source(main) and main.highlighted_source_line >= 0,locale+": restoring exact executed text permits source location again")
+		main.editor.text = source + "\n# unapplied"
+		main._on_program_changed()
+		var draft_notice: String = main.journey_context.evidence_label.text
+		main._run_official()
+		check(main.draft_dirty and main.current_trace == trace and main.journey_context.evidence_label.text == draft_notice,locale+": an unapplied draft blocks Run without presenting an old measurement as current")
 		main.queue_free(); await settle()
 	print("PASS: system trace source binding %d checks"%checks if failures.is_empty() else "FAIL: "+str(failures))
 	quit(0 if failures.is_empty() else 1)

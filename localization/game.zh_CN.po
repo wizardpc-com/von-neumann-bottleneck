@@ -3020,6 +3020,9 @@ msgstr "请从地图选择关卡。"
 msgid "chapter2.workbench.evidence_goal"
 msgstr "目标 · 收集原始证据并提交一个解释"
 
+msgid "chapter2.workbench.nearby_goal"
+msgstr "目标 · 对比直接取数与近处存储"
+
 msgid "chapter2.workbench.performance_goal"
 msgstr "目标 · 结果正确且不超过 %d 周期"
 
@@ -3091,6 +3094,9 @@ msgstr "不可用 %d/%d · 调查内容无效。"
 
 msgid "chapter2.test_bench.observation_goal"
 msgstr "观察运行\n正确执行 %d 轮；本关不设周期目标。"
+
+msgid "chapter2.test_bench.nearby_goal"
+msgstr "对比两次运行，再回看调查发现。可沿用 2-1 的直接取数记录。"
 
 msgid "chapter2.test_bench.performance_goal"
 msgstr "性能运行\n正确执行 %d 轮，且不超过 %d 周期。"
@@ -5214,6 +5220,15 @@ msgstr "新建空白方案…"
 msgid "hardware.goal.selector"
 msgstr "S=0 选择 A；S=1 选择 B。通过全部 8 种组合。"
 
+msgid "hardware.goal.selector4"
+msgstr "用 S1 S0 选择 D0 到 D3 中的一路接到 OUT。S1 是高位。"
+
+msgid "hardware.goal.parity"
+msgstr "D0 到 D3 加上 CHECK，有奇数个 1 时 ERROR 为 1，否则为 0。"
+
+msgid "hardware.goal.alarm"
+msgstr "FAULT 触发后保持 ALARM。CLEAR 优先清零。"
+
 msgid "hardware.goal.delay"
 msgstr "每次 ACCEPT，输出上一份 DATA；暂停时保持。"
 
@@ -5359,7 +5374,7 @@ msgid "overlap.synthesis.body"
 msgstr "选用缓冲或 Cache，自己搭建内部结构和程序。两种路线都可能成功，不要求把全部工具放上去。\n\n先保证按序、不重复地处理每一批，再检查两组公开任务的用时。第二组搬运很慢、计算很快：加更多暂存空间会让搬运器变快吗？\n\n目标是解释并改善瓶颈，不是把等待数字强行降到零。"
 
 msgid "overlap.edit_help"
-msgstr "拖元件、接线、删除；Ctrl+Z 撤销（Mac 为 ⌘Z）。指令规格在手册中。"
+msgstr "拖动接线，%s 撤销。指令规格见手册。"
 
 msgid "overlap.stale"
 msgstr "方案已修改 · 请重新运行；旧时间线仅供对照。"
@@ -6469,7 +6484,7 @@ msgid "settings.audio"
 msgstr "声音"
 
 msgid "settings.sound"
-msgstr "播放音效"
+msgstr "播放音效与影片声音"
 
 msgid "settings.privacy"
 msgstr "反馈与隐私"
@@ -6554,6 +6569,9 @@ msgstr "方案已恢复。草稿与已应用程序分别保留；请重新运行
 
 msgid "save.failure.title"
 msgstr "保存未完成"
+
+msgid "save.failure.changed"
+msgstr "磁盘上的存档已更改。为保留两边的进度，请先导出当前进度，再重新打开游戏。"
 
 msgid "save.failure.body"
 msgstr "本次修改仍在内存中，尚未写入存档。可以继续游玩、选择其他位置导出救援文件，或明确选择退出。"
@@ -6701,13 +6719,13 @@ msgid "chapter2.history.observed_option"
 msgstr "%d 周期 · 成本 %d · %s"
 
 msgid "settings.ambience"
-msgstr "运行氛围（声音原型）"
+msgstr "实验室音乐与运行氛围"
 
 msgid "settings.ambience.steady"
 msgstr "减少声音动态"
 
 msgid "settings.ambience.help"
-msgstr "可选试听：快慢之间与双缓冲。音量独立；后台静音。占位音色不代表最终配乐。"
+msgstr "回到实验室房间后播放音乐。「快慢之间」和「交替接力」回放时播放氛围音。音量独立，切到后台时静音。"
 
 msgid "theme.opening"
 msgstr "先让一个信号到达。"

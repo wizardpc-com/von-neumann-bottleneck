@@ -43,7 +43,10 @@ func _run() -> void:
 	var reset: Dictionary = global_save.start_new_game(false)
 	_check(bool(reset.get("ok", false)) and FileAccess.get_file_as_string(Cinematic.HISTORY_PATH) == history_before, "New Game preserves viewing history separately from progression.")
 	global_save.disk_write_allowed = false
+	var origin := Button.new()
+	root.add_child(origin)
 	for id: StringName in [&"opening", &"prologue_complete", &"chapter5_complete", &"journey_complete"]:
+		origin.grab_focus()
 		var movie := Cinematic.new()
 		movie.clip_id = id
 		var ended: Array[bool] = []
@@ -61,13 +64,16 @@ func _run() -> void:
 		while ended.is_empty() and Time.get_ticks_msec() < deadline:
 			await process_frame
 		_check(ended.size() == 1 and natural_end.size() == 1 and not paused, "%s reaches the decoder's natural end and releases pause exactly once." % id)
+		_check(origin.has_focus(), "%s natural end restores the previous keyboard target." % id)
 		print("Decoded CG: ", id, " natural_end=", natural_end.size())
 		movie.queue_free()
 		await process_frame
+	origin.grab_focus()
 	var skip := Cinematic.new()
 	skip.clip_id = &"opening"
 	root.add_child(skip)
 	await process_frame
+	_check(skip.skip_button.has_focus(), "The movie owns keyboard focus during playback.")
 	for code: Key in [KEY_F10, KEY_F8]:
 		await _key(code)
 	_check(not is_instance_valid(root.get_node("WindowMode").settings_layer), "Settings shortcuts stay behind the cinematic.")
@@ -78,17 +84,25 @@ func _run() -> void:
 	ProjectSettings.set_setting("playtest/offline_tester", false)
 	await _key(KEY_ESCAPE)
 	_check(not paused and not skip.visible, "Escape skips and releases the modal.")
+	_check(origin.has_focus(), "Escape returns keyboard focus to the invoking action.")
 	skip.queue_free()
 	await process_frame
 	paused = true
 	var button_skip := Cinematic.new()
 	button_skip.clip_id = &"chapter5_complete"
 	root.add_child(button_skip)
+	await process_frame
+	var replacement := Button.new()
+	root.add_child(replacement)
+	replacement.grab_focus()
 	button_skip.skip_button.pressed.emit()
 	_check(paused and not button_skip.visible, "Skip button restores a previously paused scene.")
+	_check(replacement.has_focus(), "Finishing playback does not steal focus from a newer target.")
+	replacement.queue_free()
 	button_skip.queue_free()
 	await process_frame
 	paused = false
+	origin.queue_free()
 	var invalid := Cinematic.new()
 	invalid.clip_id = &"invalid"
 	root.add_child(invalid)

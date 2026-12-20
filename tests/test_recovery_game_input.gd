@@ -643,7 +643,15 @@ func enter_level(id: StringName) -> void:
 		check(not ui.desktop_windows[&"components"].visible and not ui.graph.branch_edit_enabled,"Fixed-topology LOAD/STORE presents the earned machine without construction tools.")
 	else:
 		check(ui.desktop_windows[&"components"].visible,"Every editable construction level opens its toolbox before editing.")
-	check(ui.mission_briefing_panel.find_child("SignalGuide", true, false) != null, "Mission explains this lesson's signal widths before construction.")
+	if id == &"cpu":
+		check(not ui.mission_briefing_active and not ui.desktop_windows[&"task"].visible, "CPU leaves the circuit visible until Mission is requested.")
+		check(ui.desktop_windows[&"components"].minimized and ui.desktop_windows[&"test_bench"].minimized, "CPU starts with both tools folded.")
+		await capture("cpu-workspace")
+		await press(ui.mission_summary_button)
+	var briefing: Control = ui.mission_briefing_panel
+	check(ui.mission_briefing_active and briefing != null and briefing.is_visible_in_tree() and ui.mission_briefing_page == 0, "Mission opens on its first page: " + String(id))
+	var guide: Control = briefing.find_child("SignalGuide", true, false) if briefing != null else null
+	check(guide != null and guide.is_visible_in_tree(), "Mission explains this lesson's signal widths before construction: " + String(id))
 	await capture(String(id) + "-signal-guide")
 	await dismiss_briefing()
 	await close_window(&"task")
@@ -774,8 +782,16 @@ func load_store_bridge() -> void:
 	await press(ui.official_button)
 	await wait_playback()
 	check(ui.current_phase == &"prologue_complete" and ui.completed_levels.has(&"load_store"), "The unchanged LOAD/STORE program completes through the earned CPU and RAM.")
+	# LOAD/STORE schedules its completion panel after playback has stopped.
+	await settle()
+	check(ui.level_completion_overlay.is_visible_in_tree(), "LOAD/STORE presents the chapter completion panel.")
 	await capture("load-store-complete")
-	await press(ui.level_completion_overlay.return_button)
+	var overlay: Control = ui.level_completion_overlay
+	var offers_feedback: bool = ui.playtest_feedback_overlay.questionnaire_enabled
+	var map_button: Button = overlay.return_button if offers_feedback else overlay.continue_button
+	check(overlay.return_button.visible == offers_feedback, "LOAD/STORE offers a separate return only alongside chapter feedback.")
+	check(map_button.is_visible_in_tree() and not map_button.disabled and map_button.text == text(&"hardware.toolbar.level_map"), "LOAD/STORE exposes an enabled Journey map action.")
+	await press(map_button)
 	check(on_task_tree(), "Returning from LOAD/STORE exposes the unified journey after verified prologue completion.")
 	if not await enter_task("chapter_1/assembly"): return
 	ui = current_scene

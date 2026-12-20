@@ -41,6 +41,7 @@ class Emblem extends Control:
 		draw_circle(center, 14.0, Color(warm, 0.35 * clampf(progress * 1.6, 0.0, 1.0)), false, 1.5)
 
 var emblem: Emblem
+var emblem_tween: Tween
 
 var current_level_id: StringName = &""
 var current_chapter_id: StringName = &""
@@ -360,6 +361,7 @@ func present_actions(
 
 func present_seal_ready(level_id: StringName, level_title: String, summary: String, chapter: String, chapter_id: StringName, primary_text: String, secondary_text: String, return_text: String) -> void:
 	present_actions(level_id, level_title, summary, chapter, chapter_id, primary_text, secondary_text, return_text, false)
+	_stop_emblem()
 	if yi_delay_tween != null: yi_delay_tween.kill()
 	yi_response_label.stop()
 	yi_response_label.get_parent().get_parent().hide()
@@ -394,10 +396,19 @@ func _style_actions(strong: Button) -> void:
 
 func _animate_entry() -> void:
 	preload("res://src/ui/ui_motion.gd").reveal(panel)
-	emblem.progress = 0.0
-	var reduced: bool = bool(ProjectSettings.get_setting("game/reduced_motion", false))
-	var tween := create_tween()
-	tween.tween_method(_set_emblem_progress, 0.0, 1.0, 0.01 if reduced else 1.1).set_delay(0.0 if reduced else 0.12)
+	_stop_emblem()
+	if bool(ProjectSettings.get_setting("game/reduced_motion", false)):
+		_set_emblem_progress(1.0)
+		return
+	_set_emblem_progress(0.0)
+	emblem_tween = create_tween()
+	emblem_tween.tween_method(_set_emblem_progress, 0.0, 1.0, 1.1).set_delay(0.12)
+
+
+func _stop_emblem() -> void:
+	if emblem_tween != null:
+		emblem_tween.kill()
+		emblem_tween = null
 
 
 func _set_emblem_progress(value: float) -> void:
@@ -407,6 +418,8 @@ func _set_emblem_progress(value: float) -> void:
 
 func dismiss() -> void:
 	hide()
+	_stop_emblem()
+	preload("res://src/ui/ui_motion.gd").stop_reveal(panel)
 	if yi_delay_tween != null: yi_delay_tween.kill()
 	yi_response_label.stop()
 	current_level_id = &""

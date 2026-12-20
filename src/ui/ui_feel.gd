@@ -20,12 +20,15 @@ func _flash(reference: WeakRef) -> void:
 	var button := reference.get_ref() as BaseButton
 	if button == null or not button.is_inside_tree() or button.disabled: return
 	if bool(ProjectSettings.get_setting("game/reduced_motion", false)): return
-	var rest: Color = button.get_meta("ui_feel_rest", button.modulate)
-	button.set_meta("ui_feel_rest", rest)
+	# Task state owns modulate and can change it while the flash is running.
+	var rest: Color = button.self_modulate
 	if button.has_meta("ui_feel_tween"):
 		var previous: Tween = button.get_meta("ui_feel_tween")
-		if previous != null and previous.is_valid(): previous.kill()
-	button.modulate = rest * FLASH
+		if previous != null and previous.is_valid():
+			previous.kill()
+			rest = button.get_meta("ui_feel_rest")
+	button.set_meta("ui_feel_rest", rest)
+	button.self_modulate = rest * FLASH
 	var tween: Tween = button.create_tween()
 	button.set_meta("ui_feel_tween", tween)
-	tween.tween_property(button, "modulate", rest, SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(button, "self_modulate", rest, SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

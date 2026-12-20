@@ -108,6 +108,7 @@ var instrument_z_counter: int = 100
 var mission_title_label: Label
 var mission_body_label: LinkedMissionTextType
 var mission_page_label: Label
+var mission_scroll: ScrollContainer
 var mission_previous_button: Button
 var mission_continue_button: Button
 var mission_page: int = 0
@@ -912,17 +913,16 @@ func _build_mission_instrument() -> Control:
 	mission_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mission_page_label.add_theme_font_size_override("font_size", UiTypographyType.CAPTION_SIZE)
 	mission_page_label.add_theme_color_override("font_color", MUTED)
-	box.add_child(mission_page_label)
 	var mission_navigation := HBoxContainer.new()
 	mission_navigation.alignment = BoxContainer.ALIGNMENT_CENTER
 	mission_navigation.add_theme_constant_override("separation", 10)
-	box.add_child(mission_navigation)
 	mission_previous_button = Button.new()
 	mission_previous_button.name = "MissionPreviousButton"
 	mission_previous_button.text = _t(&"hardware.briefing.previous")
 	mission_previous_button.custom_minimum_size.y = UiTypographyType.CONTROL_HEIGHT
 	mission_previous_button.pressed.connect(_change_mission_page.bind(-1))
 	mission_navigation.add_child(mission_previous_button)
+	mission_navigation.add_child(mission_page_label)
 	mission_continue_button = Button.new()
 	mission_continue_button.name = "MissionContinueButton"
 	mission_continue_button.text = _t(&"hardware.briefing.continue")
@@ -977,7 +977,12 @@ func _build_mission_instrument() -> Control:
 	box.add_child(conclusion_button)
 	# Completion remains reachable above a long explanation in either locale.
 	box.move_child(conclusion_button, 1)
-	return _scrollable(box)
+	var mission := VBoxContainer.new()
+	mission_scroll = _scrollable(box)
+	mission_scroll.follow_focus = true
+	mission.add_child(mission_scroll)
+	mission.add_child(mission_navigation)
+	return mission
 
 
 func _build_parts_instrument() -> Control:
@@ -1464,6 +1469,7 @@ func _system_mission_pages() -> Array:
 
 
 func _refresh_mission_page() -> void:
+	mission_scroll.scroll_vertical = 0
 	var pages: Array = _system_mission_pages()
 	mission_page = clampi(mission_page, 0, pages.size() - 1)
 	mission_body_label.set_linked_text(_t(StringName(pages[mission_page])))
@@ -2358,9 +2364,9 @@ func _run_debug_case() -> void:
 
 func _run_official() -> void:
 	run_comparison.hide()
-	if is_instance_valid(journey_context): journey_context.measurement_recorded()
 	if not _prepare_run():
 		return
+	if is_instance_valid(journey_context): journey_context.measurement_recorded()
 	preload("res://src/ui/ui_cue.gd").play(self, &"run")
 	latest_official_traces.clear()
 	_clear_result_rows()

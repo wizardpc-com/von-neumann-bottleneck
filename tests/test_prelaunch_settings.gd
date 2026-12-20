@@ -24,9 +24,28 @@ func run() -> void:
 	check(not prompt.needs_choice(),"Offline build never shows sharing prompt.")
 	remote.endpoint="http://127.0.0.1:9876/v1"
 	check(prompt.needs_choice(),"Configured endpoint shows an explicit first choice.")
+	var launcher := Button.new()
+	root.add_child(launcher)
+	launcher.grab_focus()
 	var offline_link_prompt: CanvasLayer = prompt.new(); root.add_child(offline_link_prompt); await process_frame
 	check(offline_link_prompt.find_child("PrivacyNoticeLink",true,false)==null,"An unconfigured privacy URL does not show a link.")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	escape.echo = true
+	offline_link_prompt._input(escape)
+	check(offline_link_prompt.overlay.visible and prompt.needs_choice(), "Held Escape cannot persist a first-choice refusal")
+	escape.echo = false
+	var playtest: Node = root.get_node("PlaytestData")
+	playtest.set_feedback_visible(true, &"sharing-test")
+	offline_link_prompt._input(escape)
+	check(offline_link_prompt.overlay.visible and prompt.needs_choice(), "Feedback owns Escape above the sharing prompt")
+	playtest.set_feedback_visible(false, &"sharing-test")
+	offline_link_prompt._input(escape)
+	check(not offline_link_prompt.overlay.visible and not prompt.needs_choice() and not remote.enabled and launcher.has_focus(), "Fresh Escape declines and restores the launcher")
 	offline_link_prompt.queue_free(); await process_frame
+	launcher.free()
+	remote.endpoint="http://127.0.0.1:9878/v1"
 	var Moments: GDScript = load("res://src/playtest/playtest_moments.gd")
 	var unlinked_moments: Node = Moments.new(); root.add_child(unlinked_moments); await process_frame
 	check(unlinked_moments.find_child("PrivacyNoticeLink",true,false)==null,"Feedback settings also hide an unconfigured privacy link.")

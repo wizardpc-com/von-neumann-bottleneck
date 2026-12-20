@@ -540,6 +540,7 @@ func _build_interface() -> void:
 	detail_scroll_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_scroll_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	detail_scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	detail_scroll_container.follow_focus = true
 	detail_panel.add_child(detail_scroll_container)
 	var detail_box := VBoxContainer.new()
 	detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -802,6 +803,11 @@ func _refresh_diagram_controls() -> void:
 	if not is_instance_valid(diagram_controls) or not is_instance_valid(diagram_isolation_label):
 		return
 	diagram_controls.visible = detail_diagram.example_count() > 1 and detail_diagram.visible
+	# Keep Tab inside the reading layer without skipping the diagram's practice inputs.
+	var last: Control = diagram_controls.get_child(1) if diagram_controls.visible else term_tree
+	term_tree.focus_next = NodePath("")
+	last.focus_next = last.get_path_to(close_button)
+	close_button.focus_previous = close_button.get_path_to(last)
 	diagram_isolation_label.visible = (detail_diagram.has_logic_inputs() or detail_diagram.diagram_id == &"sr_latch") and detail_diagram.visible
 	diagram_isolation_label.text = _t(&"terminology.practice.isolated")
 	diagram_step_label.text = _t(&"terminology.diagram.step",[detail_diagram.example_step+1,detail_diagram.example_count()])

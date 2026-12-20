@@ -212,7 +212,12 @@ func run() -> void:
 	var before: int = bench.playback_index
 	var case_before: int = bench.official_sequence_index
 	var history_before: int = bench.wire_history.size()
+	bench._toggle_playback()
+	bench._process(bench._playback_batch_duration(bench.playback_batches[before]) * 0.75)
+	check(bench.playback_index == before and bench.playback_elapsed > 0.0, "Playback is partway through the current wave")
+	bench._toggle_playback()
 	await key(KEY_F5)
+	check(is_zero_approx(bench.playback_elapsed), "F5 resets the next wave's clock")
 	check(bench.playback_index == before + 1 and not bench.playback_running,
 		"Viewport F5 advances exactly one paused official playback batch")
 	check(bench.official_sequence_active and bench.official_sequence_index == case_before,
@@ -220,7 +225,11 @@ func run() -> void:
 	check(bench.wire_history.size() == history_before and not bench.official_passed and bench.seal_button.disabled,
 		"Stepping changes no topology or sealing eligibility")
 	var button_before: int = bench.playback_index
+	bench._toggle_playback()
+	bench._process(bench._playback_batch_duration(bench.playback_batches[button_before]) * 0.5)
+	check(bench.playback_running and bench.playback_index == button_before, "The resumed wave has its own full duration")
 	bench.trace_step_button.pressed.emit()
+	check(is_zero_approx(bench.playback_elapsed), "Button Step also resets the next wave's clock")
 	check(bench.playback_index == button_before + 1,
 		"Existing Step button advances the same official playback")
 	# Modifier and real text focus must not borrow the official playback shortcut.

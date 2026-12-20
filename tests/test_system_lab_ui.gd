@@ -63,6 +63,8 @@ func _run() -> void:
 	chapter.call("reset_test_progress")
 
 	var scene: PackedScene = load("res://src/system_lab/system_lab.tscn")
+	await _check_mission_pager(scene)
+	chapter.call("reset_test_progress")
 	var main: Control = scene.instantiate()
 	root.add_child(main)
 	for _frame: int in range(5):
@@ -564,6 +566,58 @@ func _run() -> void:
 			push_error(failure)
 		print("FAIL: %d system-lab UI assertion(s) failed" % failures.size())
 		quit(1)
+
+
+func _check_mission_pager(scene: PackedScene) -> void:
+	var localization: Node = root.get_node("Localization")
+	var original_locale: String = localization.current_locale()
+	var original_size := root.size
+	var original_scale := root.content_scale_size
+	preload("res://src/lab/lab_features.gd").classic = false
+	root.size = Vector2i(1280, 720)
+	root.content_scale_size = Vector2i(1280, 720)
+	for locale: String in ["zh_CN", "en"]:
+		localization.set_locale(locale)
+		var host: Control = scene.instantiate()
+		root.add_child(host)
+		for frame: int in 5: await process_frame
+		for level: StringName in [&"cpu_speed", &"ram_wait", &"bus_width"]:
+			host._start_level(level)
+			for frame: int in 6: await process_frame
+			var panel: Control = host.instrument_windows[&"mission"]
+			var scroll: ScrollContainer = host.mission_title_label.get_parent().get_parent()
+			var next: Button = host.mission_continue_button
+			var bounds := panel.get_global_rect().intersection(root.get_visible_rect())
+			for control: Control in [host.mission_previous_button, host.mission_page_label, next]:
+				_assert(control.is_visible_in_tree() and bounds.encloses(control.get_global_rect()) and not scroll.is_ancestor_of(control), "%s %s: full pager stays outside the scrolling text at 720p." % [locale, level])
+			var start := next.get_global_rect()
+			scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+			await process_frame
+			_assert(next.get_global_rect() == start, "Reading the end of the page keeps Next in place.")
+			next.grab_focus()
+			for pressed: bool in [true, false]:
+				var event := InputEventKey.new()
+				event.keycode = KEY_SPACE
+				event.physical_keycode = KEY_SPACE
+				event.pressed = pressed
+				root.push_input(event, true)
+				await process_frame
+			_assert(host.mission_page == 1 and scroll.scroll_vertical == 0 and not host.mission_previous_button.disabled, "%s %s: Space opens page two at its start." % [locale, level])
+			host.mission_previous_button.grab_focus()
+			for pressed: bool in [true, false]:
+				var tab := InputEventKey.new()
+				tab.keycode = KEY_TAB
+				tab.physical_keycode = KEY_TAB
+				tab.pressed = pressed
+				root.push_input(tab, true)
+				await process_frame
+			_assert(next.has_focus(), "%s %s: Tab moves from Previous to the next page action." % [locale, level])
+		host.queue_free()
+		await process_frame
+	root.size = original_size
+	root.content_scale_size = original_scale
+	localization.set_locale(original_locale)
+	preload("res://src/lab/lab_features.gd").classic = true
 
 
 func _complete_comparison(

@@ -29,6 +29,15 @@ func fit_window() -> void:
 		# root viewport and captured texture being 1280x720. Record it separately;
 		# this suite verifies rendered pixels, not native window geometry.
 		print("DISPLAY_DIAGNOSTIC: ",DisplayServer.window_get_size(),"; viewport ",root.size)
+func check_unknown(scene: Control,locale: String) -> void:
+	var strip: HBoxContainer = scene.get("request_strip")
+	var card := strip.get_child(-1) as Control
+	var word := card.get_child(0).get_child(0) as Label
+	var expected := "Unknown" if locale == "en" else "未知"
+	var width := word.get_theme_font("font").get_string_size(expected,HORIZONTAL_ALIGNMENT_LEFT,-1,word.get_theme_font_size("font_size")).x
+	check(word.text == expected and word.get_line_count() == 1 and word.size.x >= width,"Next request fits one complete line: "+expected)
+	check(word.is_visible_in_tree() and control(scene,"RequestTimeline").get_global_rect().encloses(word.get_global_rect()),"Next request remains in the visible timeline: "+expected)
+
 func bounds(scene: Control) -> void:
 	var view: Rect2 = root.get_visible_rect()
 	check(scene.get_global_rect().is_equal_approx(view),"Real scene fills the logical viewport: "+str(scene.get_global_rect())+" in "+str(view))
@@ -102,6 +111,7 @@ func run() -> void:
 		check(control(scene,"TemporaryBoundary").get("text").contains("不保留") if locale == "zh_CN" else control(scene,"TemporaryBoundary").get("text").contains("discarded"),"Temporary lifetime is stated on the workbench")
 		check(scene.get("history").is_empty() and scene.get("active_trace") == null,"Opening the presentation creates no measured evidence")
 		check(control(scene,"RequestTimeline") != null and scene.get("request_strip").get_child_count() == 1,"Idle timeline contains only the unknown next request")
+		check_unknown(scene,locale)
 		bounds(scene); await capture("prediction-"+locale+"-initial")
 		(control(scene,"Hint1") as Button).pressed.emit(); await settle()
 		check((control(scene,"Status") as Label).text == scene.call("hint_text"),"Requested clue is retained in full")
@@ -110,6 +120,7 @@ func run() -> void:
 		var observation: Dictionary = scene.call("public_observation")
 		check(observation.observed_addresses == [0] and observation.revealed_decisions.size() == 1 and observation.completed_runs.is_empty(),"Step exposes only the observed prefix, not a completed record")
 		check(scene.get("request_strip").get_child_count() == 2,"Timeline advances one actual request and retains the unknown next cell")
+		check_unknown(scene,locale)
 		check(not (control(scene,"Result") as Label).text.contains("150"),"A prefix does not disclose the final baseline cost")
 		var prefix_signature: String = scene.get("active_trace").canonical_signature()
 		scene.call("change_task",scene.get("task")); await settle()
@@ -144,6 +155,7 @@ func run() -> void:
 		check(not scene.get("leave_to_hub") and scene.get("history").size() == 1 and (control(scene,"Step") as Button).has_focus(),"Cancel keeps exploration and restores the main operation focus")
 		for index: int in [1,2]:
 			scene.call("change_task",index); await settle()
+			check_unknown(scene,locale)
 			var purpose: String = (control(scene,"TaskPurpose") as Label).text
 			var expected: String = ("基线" if locale == "zh_CN" else "baseline") if index == 1 else ("至少两种" if locale == "zh_CN" else "at least two")
 			check(scene.get("task") == index and purpose.contains(expected),"Current investigation retains its explicit objective")

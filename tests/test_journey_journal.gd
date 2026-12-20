@@ -72,6 +72,50 @@ func write_raw(path: String, raw: String) -> void:
 	file.close()
 
 
+func check_wall_selection(works: Array) -> void:
+	var prior_motion: Variant = ProjectSettings.get_setting("game/reduced_motion", false)
+	ProjectSettings.set_setting("game/reduced_motion", true)
+	var path := Session.default_path()
+	var before := FileAccess.get_sha256(path)
+	for locale: String in ["zh_CN", "en"]:
+		root.get_node("Localization").set_locale(locale)
+		var hub: Control = load("res://src/ui/prototype_hub.tscn").instantiate()
+		root.add_child(hub)
+		await settle()
+		var lab: Control = hub.laboratory
+		lab.leave_terminal()
+		await settle()
+		lab._on_room_action("works")
+		await settle()
+		var page: Control = hub.journey_journal
+		check(is_instance_valid(page) and page.visible, "Open journal from the works wall " + locale)
+		if is_instance_valid(page) and page.visible:
+			var selector: OptionButton = page.work_selector
+			check(selector.item_count == 2 and selector.get_item_metadata(selector.selected) == works[1].id,
+				"First wall visit selects the latest same-name fork " + locale)
+			page.work_view_button.pressed.emit()
+			await settle()
+			var exhibit: Window = page.work_focus
+			check(is_instance_valid(exhibit) and exhibit.work.id == works[1].id and exhibit.work.output == works[1].output,
+				"Wall opens the latest fork's original snapshot " + locale)
+			if is_instance_valid(exhibit):
+				exhibit.close_button.pressed.emit()
+				await settle()
+			selector.select(0)
+			selector.item_selected.emit(0)
+			page.close()
+			await settle()
+			lab._on_room_action("works")
+			await settle()
+			check(page.visible and selector.get_item_metadata(selector.selected) == works[0].id,
+				"Reopening the wall preserves the chosen original " + locale)
+			page.close()
+		hub.queue_free()
+		await settle()
+	check(FileAccess.get_sha256(path) == before, "Wall visits preserve the creation profile")
+	ProjectSettings.set_setting("game/reduced_motion", prior_motion)
+
+
 func run() -> void:
 	Journal = load("res://src/ui/journey_journal.gd")
 	var save: Node = root.get_node("GlobalSave")
@@ -134,7 +178,15 @@ func run() -> void:
 	writer.set_mode("generate")
 	check(writer.generate().ok and writer.save_work("Journal preserved work").ok, "Setup generates and saves an actual protected work")
 	var original: Dictionary = writer.data.duplicate(true)
+	check(writer.fork_work(0).ok, "Fork the saved original")
+	writer.data.draft.initial = [1, 0]
+	writer.mark_dirty()
+	check(writer.generate().ok and writer.save_work("Journal preserved work").ok,
+		"Save a same-name fork for the works wall")
+	var wall_works: Array = writer.data.works.duplicate(true)
 	writer.close()
+	check(wall_works.size() == 2 and wall_works[0].output != wall_works[1].output, "The two wall snapshots differ")
+	if wall_works.size() == 2: await check_wall_selection(wall_works)
 	var content_before: String = save.game_player_content.canonical_signature()
 	var board_before: Dictionary = host._capture_workbench_snapshot().duplicate(true)
 	var disk_before: Dictionary = inventory("user://")
@@ -144,6 +196,8 @@ func run() -> void:
 			root.size = dimensions; root.content_scale_size = dimensions
 			await settle()
 			journal.open()
+			check(journal.work_selector.get_item_metadata(journal.work_selector.selected) == original.works[0].id,
+				"Ordinary journal entry retains the first work " + locale)
 			journal.show_task("hardware_foundations/tutorial")
 			await settle()
 			check(not journal.civilization_fragment(journal.selected_task()).is_empty(), "Real saved completion reveals a labeled retrospective")

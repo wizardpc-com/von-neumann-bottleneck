@@ -47,12 +47,17 @@ func run() -> void:
 				if finished:
 					scene.reveal_prediction(); scene.continue_prediction(false)
 				var retained: Dictionary = scene.session.prediction.duplicate(true)
+				var truth_caption: String = scene.signal_view.captions[0]
+				check(truth_caption.contains("next cell remains sealed" if english else "下一格仍封住") == (not finished),"Only unfinished prediction rounds announce a sealed next cell")
 				var retained_events: Array = scene.session.prediction_evidence().events.duplicate(true)
 				check(bool(retained.finished) == finished and (retained.pending.is_empty() if finished else not retained.pending.is_empty()),"Create real pending or finished round in each prediction task")
 				for replay: bool in [false,true]:
 					scene.works.select(0)
+					scene.toggle_playback()
+					scene._process(0.15)
 					if replay: scene.replay_work()
 					else: scene.play_work()
+					check(not scene.playing and scene.playback_elapsed == 0 and scene.play_button.text == ("Play" if english else "播放"),"Saved work starts paused without inheriting the previous track timer")
 					await settle()
 					check(scene.signal_view.lanes[2] == saved.output and scene.signal_view.lanes[1] == saved.recipe.initial,"Saved-work tracks override retained P-task prediction")
 					check(scene.latest.work == saved and scene.costs.text.contains(saved.recipe.model_id),"Work identity and visible result model belong to the selected saved work")
@@ -66,6 +71,10 @@ func run() -> void:
 					check(scene.session.data.works[0] == saved and FileAccess.get_file_as_string(path) == saved_bytes,"Saved work and profile bytes remain protected")
 					if task == 4:
 						await capture(scene,("finished" if finished else "pending")+"-"+("replay" if replay else "snapshot")+"-"+("en" if english else "zh"))
+					var source := scene.find_child("Source",true,false) as OptionButton
+					var next_source: int = (source.selected + 1) % source.item_count
+					source.select(next_source); source.item_selected.emit(next_source)
+					check(scene.latest.get("work",{}) == saved and scene.signal_view.lanes[2] == saved.output,"Changing compression material cannot replace a selected work with the retained prediction")
 				if finished:
 					check(scene.commit_button.disabled and scene.reveal_button.disabled,"Finished round cannot commit or reveal again while a saved work is viewed")
 					scene.begin_prediction("practice"); scene.commit_prediction()

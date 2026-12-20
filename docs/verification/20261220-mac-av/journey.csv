@@ -1,0 +1,61 @@
+﻿任务键,中文标题,英文标题,中文动作/验收框,英文动作/验收框,搜不到的中文简称,搜不到的英文简称,操作复核重点,对应回归入口
+hardware_foundations/tutorial,序章·接线教程,Prologue · Wiring Tutorial,hidden/hidden,hidden/hidden,,,首次自动演示不计操作，断线清空灯的实测值，重连后核对地图记录,test_first_lesson_input
+hardware_foundations/half_adder,序章·搭建 1 位半加器,Prologue · Build a 1-bit Half Adder,hidden/hidden,hidden/hidden,,,先看四组输入中的失败行，再检查通过后的封装入口,test_hardware_foundations_ui
+hardware_foundations/full_adder,序章·全加器,Prologue · Full Adder,hidden/hidden,hidden/hidden,,,区分运行通过与封装完成，继续时检查是否有可复用的进位器件,test_hardware_seal_navigation
+hardware_foundations/alu,序章·一位 ALU,Prologue · One-bit ALU,hidden/hidden,hidden/hidden,,,操作码与位宽分开检查，封装后复用四位包装器,test_hardware_prologue_ui
+hardware_foundations/latch,序章·SR 锁存器,Prologue · SR Latch,hidden/hidden,hidden/hidden,,,置位、保持、清除必须连看，中间状态关系到后续寄存器,test_hardware_prologue_ui
+hardware_foundations/register,序章·一位寄存器,Prologue · One-bit Register,hidden/hidden,hidden/hidden,,,关掉 LOAD 后看保持值，检查位扩展前后的来源,test_hardware_prologue_ui
+hardware_foundations/ram,序章·2×4 RAM,Prologue · 2×4 RAM,hidden/hidden,hidden/hidden,,,两个地址交替读写，重点看写后切回原地址,test_hardware_prologue_ui
+hardware_foundations/cpu,序章·四位累加器 CPU,Prologue · Four-bit Accumulator CPU,hidden/hidden,hidden/hidden,,,双分支汇合后追踪累加器，检查一次修改对下游的失效范围,test_hardware_prologue_ui
+hardware_foundations/load_store,序章·LOAD/STORE 桥接实验,Prologue · LOAD/STORE Bridge,hidden/hidden,hidden/hidden,存取指令,,固定接线只读，逐步追踪读入、累加和写回，检查第一章来源,test_hardware_prologue_ui
+hardware_foundations/selector,序章·谁能通过？,Prologue · Who gets through?,hidden/hidden,hidden/hidden,两路选择,Select 2,用异或门实现另一条合法路线，避免提示板替玩家布线,test_exploration
+hardware_foundations/selector4,序章·四路择一,Prologue · One of four,hidden/hidden,hidden/hidden,四路选择,Select 4,两位选择值顺序易错，断开线路后比对正式失败,test_exploration
+hardware_foundations/parity,序章·错了一位,Prologue · One bit went wrong,hidden/hidden,hidden/hidden,一位校验,,观察奇偶翻转的漏检边界，区分检错与纠错,test_exploration
+hardware_foundations/delay,序章·晚一拍,Prologue · One accepted sample later,hidden/hidden,hidden/hidden,,,暂停接受期间保持上次值，检查 HOLD 的提示,test_exploration
+hardware_foundations/alarm,序章·留住一瞬,Prologue · A Moment Remembered,hidden/hidden,hidden/hidden,,,同步触发与清除时检查 CLEAR 优先级,test_exploration
+chapter_1/assembly,1-1 三器相连,"1-1 Three Parts, One Machine",inside/inside,inside/inside,,1-1 One Machine,检查六条路径齐备后才能正式运行，用错误程序分辨调试与验收,test_system_lab_ui
+chapter_1/cpu_speed,1-2 快慢之间,1-2 The Waiting Remains,inside/inside,inside/inside,,1-2 Still Waiting,先出错再恢复起始程序，确认预测后重新运行，回图重开未应用草稿,test_core_chapter_operation_loop
+chapter_1/ram_wait,1-3 等待的来处,1-3 Time on the Road,inside/inside,inside/inside,,1-3 Round Trip,固定程序与其余器件再换 RAM，注意比较基线来源,test_system_lab_ui
+chapter_1/bus_width,1-4 宽窄之间,1-4 Room to Pass,inside/inside,inside/inside,,,对照传输分段，检查不同总线的两次正式记录,test_system_lab_ui
+chapter_1/bottleneck,1-5 循时寻因,1-5 Follow the Delay,inside/inside,inside/inside,,1-5 Find Delay,提交错误判断后从原记录改正，避免重跑覆盖证据,test_system_lab_ui
+chapter_1/read_once,1-3-1 一取再用,1-3-1 Once Is Enough,inside/inside,inside/inside,,1-3-1 Read Once,结果相同时检查请求上限，16 项样例从 33 次降到 17 次,test_system_applications
+chapter_1/two_orders,1-5-1 一笔预算，两张订单,"1-5-1 One budget, two orders",inside/inside,inside/inside,1-5-1 两张订单,1-5-1 Two orders,一份订单重复两次不算完成，比较分别达标的机器配置,test_system_applications
+chapter_2/distant_reads,2-1 远取之累,2-1 The Long Way Round,inside/inside,inside/inside,,2-1 Far Reads,从原始记录定位重复取数，保留直接读的比较基线,test_locality_chapter_ui
+chapter_2/nearby_storage,2-2 留待再用,2-2 Keep It Handy,inside/inside,inside/partial,,2-2 Reuse,检查 2-1 基线继承、术语出现时机和回看动作，见 J1,test_locality_chapter_ui
+chapter_2/cache_failure,2-3 留不住的数据,"2-3 Here, Then Gone",inside/inside,inside/inside,,2-3 Eviction,观察 321 周期后先判断再回看，区分正确判断与完成,test_core_chapter_operation_loop
+chapter_2/access_order,2-4 先后有序,2-4 A Change of Order,inside/inside,inside/partial,,2-4 Order,改访问顺序后应用再运行，同时看正确性和 105 周期上限,test_core_chapter_operation_loop
+chapter_2/working_set,2-5 容量有界,2-5 Only So Much Room,inside/inside,inside/inside,,2-5 Working Set,按行访问仍有容量问题，错误判断后定位两轮之间的重新取数,test_locality_chapter_ui
+chapter_2/blocking,2-6 分而复用,2-6 A Little at a Time,inside/inside,inside/inside,,2-6 Batches,继承 210 周期的记录，分块后保留全部工作并回看,test_locality_chapter_ui
+chapter_2/capstone,2-7 循迹而行,2-7 Follow the Clues,inside/inside,inside/partial,,2-7 Investigate,642 周期基线后先判断再改一个条件，分别比较硬件和软件路线,test_locality_chapter_ui
+chapter_3/arrival,3-1 尚在途中,3-1 Still on the Way,inside/inside,inside/inside,,,过早消费定位错误行，独立工作恰好 4 周期，比较总时长 14 与 10,test_overlap_player_input
+chapter_3/buffers,3-2 交替接力,3-2 Taking Turns,inside/inside,inside/inside,,,区分增加缓冲与实际并行，用 40 和 28 周期比较等待,test_overlap_simulation
+chapter_3/backpressure,3-3 进退有度,3-3 Give and Take,inside/inside,inside/inside,,,变速时检查覆盖错误，等待反馈与固定延时分别观察,test_overlap_simulation
+chapter_3/prefetch,3-4 先行一步,3-4 One Step Ahead,inside/inside,inside/inside,,,提前搬运仍占用资源，复跑比较同一批数据和事件顺序,test_overlap_simulation
+chapter_3/distance,3-5 过犹不及,3-5 Too Far Ahead,inside/inside,inside/inside,,,搬得太早会重新取数，同时核对周期和传输占用,test_overlap_simulation
+chapter_3/synthesis,3-6 各行其时,3-6 All in Good Time,inside/inside,inside/inside,,3-6 In Good Time,比较缓冲与缓存两条可行路线，第三个缓冲不增加带宽,test_overlap_simulation
+chapter_4/fields,4-1 只取所需,4-1 Just What We Need,hidden/hidden,hidden/hidden,,4-1 What We Need,单字段查询对照 128 和 32 字节读取，保留别的字段,test_layout_simulation
+chapter_4/records,4-2 一窥全貌,4-2 The Whole Picture,hidden/hidden,hidden/hidden,,4-2 Whole Picture,抽查完整记录时检查字段身份、顺序和实际读取量,test_layout_simulation
+chapter_4/hot_cold,4-3 冷热有别,4-3 Separate Ways,hidden/hidden,hidden/hidden,,,热字段反向排列仍应能验收，比较相同布局的两条查询,test_layout_simulation
+chapter_4/relocation,4-4 搬迁有价,4-4 The Price of Moving,hidden/hidden,hidden/hidden,,4-4 Moving Costs,确认准备成本计入总时长，分别核对两份订单,test_layout_simulation
+chapter_4/batches,4-5 化整为零,4-5 Piece by Piece,hidden/hidden,hidden/hidden,,,17 条记录含尾批，超空间的失败分配不算实际流量,test_layout_simulation
+chapter_4/mixed,4-6 两全之策,4-6 Common Ground,hidden/hidden,hidden/hidden,,,对照整批与分批复制，区分主目标和附加挑战,test_layout_simulation
+representation/mixed_scan,5-1 混合扫描,5-1 Mixed scan,hidden/hidden,hidden/hidden,,,未达标记录也能收藏，复制后经实验室返回检查草稿,test_candidate_shelf_return_loop
+representation/interior_hotspots,5-2 内部热点,5-2 Interior hotspots,hidden/hidden,hidden/hidden,,,重载保护方案后比较热点解码、流量与周期,test_candidate_supports
+representation/dense_sparse,5-3 密集与稀疏,5-3 Dense and sparse,hidden/hidden,hidden/hidden,,,分别检查两张订单的验收成本，防止误用上一张订单的缓存,test_candidate_supports
+representation/prepare_once,5-4 准备一次，再服务,"5-4 Prepare once, serve",hidden/hidden,hidden/hidden,,,准备阶段与服务阶段分开看，每张订单单独计费,test_candidate_supports
+representation/cross_assets,5-5 两份资产，一个方案,"5-5 Two assets, one plan",hidden/hidden,hidden/hidden,,,同一方案在两份资产上的结果分别复验，核对五项闭幕条件,test_candidate_supports
+service/move_state,6-1 少搬状态,6-1 Move less state,hidden/hidden,hidden/hidden,,,测量、收藏、修改、复制、保存后重开，检查实际状态方案,test_candidate_shelf_return_loop
+service/prompt_response,6-2 及时服务,6-2 Prompt service,hidden/hidden,hidden/hidden,,,查看每条流首次回应，确认总时长不能替代首响验收,test_candidate_supports
+service/one_plan,6-3 同一服务方案,6-3 One service plan,hidden/hidden,hidden/hidden,,,三项通过后保存未完成方案，重开核对历史淘汰与受保护方案,test_candidate_supports
+prediction/regular,7-1 规律流,7-1 Regular stream,hidden/hidden,hidden/hidden,,,先关闭再启用规则，观察 150 到 102 周期及末次浪费,test_prediction_slice
+prediction/changed,7-2 规律改变,7-2 Pattern changes,hidden/hidden,hidden/hidden,,,前缀不泄露未来，比较 144、168 和 138 周期，回看失败保留新草稿,test_prediction_player_input
+prediction/alternating,7-3 交替热点,7-3 Alternating hotspots,hidden/hidden,hidden/hidden,,,比较污染与抑制多余请求的策略，同为 120 周期时查看流量,test_prediction_slice
+creation/C1_restore,8-1 让例外抵达,8-1 Carry the exceptions,inside/inside,inside/inside,,,区分 RAW 传输与可恢复模型，接收端按封包核验,test_creation_contract
+creation/C2_cost,8-2 规则也占位置,8-2 Rules take space,inside/hidden,inside/hidden,,,保持机器和模型不变，比较头部、规则和修正的实际成本,test_creation_comparison_check_loop
+creation/C3_conditions,8-3 值不值得这样搬,8-3 Is this worth moving?,inside/hidden,inside/hidden,,,只换机器，观察准备和搬运成本改变后原结论能否成立,test_creation_comparison_check_loop
+creation/P1_commit,9-1 下一格尚未抵达,9-1 The next cell is sealed,inside/inside,inside/inside,,,先猜后揭晓，首个失配处定位到原始记录,test_creation_playable_loop
+creation/P2_memory,9-2 需要记住多少,9-2 How much history?,inside/inside,inside/inside,,,改记忆长度后重新学习，保持样例与检查条件一致,test_creation_comparison_check_loop
+creation/P3_check,9-3 带着不确定检查,9-3 A frozen check,inside/inside,inside/inside,,,练习和冻结检查分开，检查未见材料及重试路径,test_creation_comparison_check_loop
+creation/G1_feedback,10-1 让输出接回输入,10-1 Feed output back,inside/inside,inside/inside,,,核对生成前的训练条件，对照改动一个样例后首次分歧,test_creation_playable_loop
+creation/G2_intent,10-2 按自己的意图改变,10-2 Change with intent,inside/inside,inside/inside,,,单件作品可以直接保存，双方案时核对被选中的输出,test_creation_choice_completion
+creation/G3_keep,10-3 留下你的下一段,10-3 Keep your next passage,inside/hidden,inside/hidden,,,草稿不点亮作品墙，明确留存后回访、重放和分叉不改变原件,test_creation_lab_return_input

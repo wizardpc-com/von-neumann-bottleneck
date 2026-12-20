@@ -497,6 +497,10 @@ func decision_reason(reason: String) -> String:
 	return reason
 
 func refresh() -> void:
+	if selected_run < 0:
+		history_list.deselect_all()
+	elif not history_list.is_selected(selected_run):
+		history_list.select(selected_run)
 	mission.text = mission_text()
 	_refresh_journey_context()
 	recorded_source.text = source_caption()
@@ -582,7 +586,7 @@ func refresh_request_strip() -> void:
 		request_strip.add_child(card)
 		var column := VBoxContainer.new(); column.add_theme_constant_override("separation",2); card.add_child(column)
 		if index == revealed:
-			label(text2("未知", "Unknown"),column,20)
+			label(text2("未知", "Unknown"),column,20).autowrap_mode = TextServer.AUTOWRAP_OFF
 			break
 		var access: Dictionary = active_trace.metrics.accesses[index]
 		var decision: Dictionary = active_trace.metrics.decisions[index]

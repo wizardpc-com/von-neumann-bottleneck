@@ -62,7 +62,7 @@ func _draw() -> void:
 	var frame: Dictionary = witness_snapshot()
 	if frame.is_empty(): return
 	var cycle: int = int(playback_cycle)
-	draw_string(font,Vector2(4,16),words("记录#%d · t%d · 该时刻历史（非最终状态）", "Record#%d · t%d · snapshot, not final state") % [record_number,cycle],HORIZONTAL_ALIGNMENT_LEFT,size.x-8,14,text_color)
+	draw_string(font,Vector2(4,16),words("记录#%d · t%d · 该时刻历史（非最终状态）", "Record #%d · t%d · snapshot, not final state") % [record_number,cycle],HORIZONTAL_ALIGNMENT_LEFT,size.x-8,14,text_color)
 	draw_multiline_string(font,Vector2(4,33),contract_caption(),HORIZONTAL_ALIGNMENT_LEFT,size.x-8,13,-1,Color("c2d4df"))
 	draw_string(font,Vector2(34,71),words("外存", "Backing"),HORIZONTAL_ALIGNMENT_LEFT,76,13,Color("90a7b7"))
 	draw_string(font,Vector2(132,71),words("本地历史", "Resident"),HORIZONTAL_ALIGNMENT_LEFT,106,13,Color("90a7b7"))

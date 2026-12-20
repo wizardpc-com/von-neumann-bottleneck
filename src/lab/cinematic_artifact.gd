@@ -136,7 +136,10 @@ static func _present(host: Node, title: String, parts: Array, evidence: Array[Di
 	dismiss.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(dismiss)
 	dismiss.pressed.connect(func() -> void: card.dismissed.emit())
+	var previous_focus := card.get_viewport().gui_get_focus_owner()
 	dismiss.grab_focus()
 	preload("res://src/ui/ui_motion.gd").reveal(panel)
 	await card.dismissed
+	card.hide()
+	CinematicPlayer.restore_focus(previous_focus, card.get_viewport())
 	card.queue_free()

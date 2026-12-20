@@ -39,6 +39,8 @@ func run() -> void:
 	check(fresh_evidence.events == protected_events and Model.identity(fresh_evidence.recipe.model)==identity,"Evidence events and model are detached deep copies")
 	scene.reveal_prediction()
 	check(not button.disabled,"First revealed cell enables continuation")
+	var unknown: String = "the next cell is unknown" if scene.english else "下一格还未知"
+	check(scene.costs.text.contains(unknown),"Partial measurements explain that the next truth is unknown")
 	scene.inspect_cell(2,2)
 	scene.commit_prediction()
 	var sealed: Dictionary = scene.session.prediction.duplicate(true)
@@ -59,11 +61,25 @@ func run() -> void:
 	var focus: int = scene.focused_cell
 	scene.continue_prediction(false)
 	check(scene.session.prediction.finished and scene.session.prediction.rows==baseline.prediction.rows,"Remainder preserves exact manual results and per-cell costs")
+	check(not scene.costs.text.contains(unknown),"Completed measurements no longer suggest another cell remains")
 	check(scene.focused_cell==focus,"Finishing remainder retains the causal focus")
 	check(Model.identity(scene.session.data.model)==identity,"Continuation never trains the frozen rules")
 	check(scene.session.data.supports.has("P1_commit") and scene.records.size()==1,"Completion grants existing evidence once")
 	scene.continue_prediction(false)
 	check(scene.records.size()==1 and button.disabled,"Finished continuation cannot duplicate evidence")
+	for kind: String in ["check","check-v2"]:
+		if kind == "check-v2": scene.change_task(5)
+		scene.begin_prediction(kind)
+		check(not scene.session.prediction.seen,"Each check starts unseen independently")
+		scene.commit_prediction(); scene.reveal_prediction()
+		for en: bool in [false,true]:
+			scene.english = en
+			scene.begin_prediction(kind)
+			check(scene.session.prediction.seen and scene.status.text.begins_with("Retest" if en else "复测"),"One revealed answer is enough to label a restarted check as a retest")
+			check(scene.session.prediction.prefix.size() == 2 and scene.session.prediction.rows.is_empty() and not scene.session.data.supports.has("P3_check"),"Restarting the check reveals no extra truth and earns no completion")
+			if kind == "check":
+				scene.begin_prediction("memorize")
+				check(scene.status.text.begins_with("Position baseline" if en else "背诵基线"),"The shared seen flag cannot hide the position baseline instructions")
 	check(scene.session.set_mode("generate").ok,"Completed continuation unlocks the existing feedback path")
 	scene.queue_free(); await settle()
 	print("PASS: creation prediction flow %d checks"%checks if failures.is_empty() else "FAIL: "+str(failures))

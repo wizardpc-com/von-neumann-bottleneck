@@ -111,13 +111,23 @@ func component_boundaries(first: Dictionary, second: Dictionary) -> void:
 	check(not fragment.visible and fragment.before.is_empty() and fragment.after.is_empty(), "Missing evidence cannot leave a previous pair displayed")
 	fragment.queue_free(); await settle()
 
-func feedback_stack(main: Control, tester: bool, suffix: String) -> void:
+func open_cpu_host(tester: bool) -> Control:
+	# The local feedback entry reads the role when the workbench is built.
 	ProjectSettings.set_setting("playtest/offline_tester", tester)
+	var main: Control = load("res://src/system_lab/system_lab.tscn").instantiate()
+	main.process_mode = Node.PROCESS_MODE_PAUSABLE
+	root.add_child(main); await settle()
+	main._start_level(&"cpu_speed"); await settle()
+	return main
+
+func feedback_stack(main: Control, tester: bool, suffix: String) -> void:
 	var offline: Node = root.get_node("OfflineFeedback")
-	offline.toolbar.visible = tester
 	var moments: Node = root.get_node("PlaytestMoments")
 	var fragment: Variant = main.efficiency_fragment
 	await begin_history(main)
+	if tester:
+		var entry := main.find_child("MomentFeedbackButton", true, false) as Button
+		check(entry != null and fully_visible(entry) and offline._local_feedback_available(root), "Tester has a usable workbench feedback entry: "+suffix)
 	check(ProjectSettings.get_setting("playtest/offline_tester") == tester and not offline.toolbar.visible, "Current role uses the actual local feedback entry without a duplicate footer: "+suffix)
 	fragment.toggle_button.grab_focus(); await stroke(KEY_SPACE)
 	fragment.step_buttons[1].grab_focus(); await stroke(KEY_SPACE)
@@ -176,6 +186,7 @@ func embedded_focus_boundary(main: Control, locale: String) -> void:
 	fragment.toggle_button.grab_focus(); await settle()
 	scroll.scroll_vertical = 0; await settle()
 	check(scroll.scroll_vertical == 0, "The real History positive control starts at scroll zero")
+	check(fragment.owns_window_focus() and root.gui_get_focus_owner() == fragment.toggle_button and fully_visible(fragment.toggle_button), "The active History window owns the visible expansion control before reveal")
 	fragment.toggle_button.button_pressed = true; await settle()
 	print("EFFICIENCY_REVEAL_POSITIVE_CONTROL: ",JSON.stringify({"locale":locale,"scroll_before":0,"scroll_after":scroll.scroll_vertical,
 		"scroll_max":scroll.get_v_scroll_bar().max_value,"scroll_page":scroll.get_v_scroll_bar().page,
@@ -257,10 +268,6 @@ func rendered_matrix(main: Control, locale: String) -> void:
 		fragment.collapse()
 	check(protected_state() == original_state, "All window, media, language and observation choices preserve the authoritative state")
 	root.size = Vector2i(1280,720); root.content_scale_size = Vector2i(1280,720); await settle()
-	await feedback_stack(main,false,locale+"-ordinary")
-	await feedback_stack(main,true,locale+"-tester")
-	await feedback_stack(main,false,locale+"-ordinary-return")
-	await embedded_focus_boundary(main,locale)
 
 func run() -> void:
 	capture = "--efficiency-fragment-capture" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless"
@@ -270,14 +277,9 @@ func run() -> void:
 	root.get_node("GameMode").set_mode(&"test")
 	var chapter: Node = root.get_node("SystemChapter")
 	for locale: String in ["zh_CN", "en"]:
-		ProjectSettings.set_setting("playtest/offline_tester",false)
-		offline.toolbar.hide()
 		root.get_node("Localization").set_locale(locale)
 		chapter.reset_test_progress()
-		var main: Control = load("res://src/system_lab/system_lab.tscn").instantiate()
-		main.process_mode = Node.PROCESS_MODE_PAUSABLE
-		root.add_child(main); await settle()
-		main._start_level(&"cpu_speed"); await settle()
+		var main: Control = await open_cpu_host(false)
 		check(not main.efficiency_fragment.visible, "A new CPU task has no invented comparison fragment")
 		main.prediction_selector.select(1); main._lock_prediction()
 		main._run_official(); main._finish_playback(); await settle()
@@ -307,7 +309,19 @@ func run() -> void:
 		main.part_selectors[&"cpu"].select(1); main._on_part_selected(1,&"cpu")
 		await component_boundaries(main._efficiency_record(receipts[0]),main._efficiency_record(receipts[1]))
 		check(fragment.source_label.text.contains("测试记录") if locale == "zh_CN" else fragment.source_label.text.contains("Test records"), "Reference controller evidence stays distinct from ordinary earned history")
-		if DisplayServer.get_name() != "headless": await rendered_matrix(main,locale)
+		if DisplayServer.get_name() != "headless":
+			await rendered_matrix(main,locale)
+			var before_roles: Dictionary = protected_state()
+			await feedback_stack(main,false,locale+"-ordinary")
+			# Official runs dock History at half height. A fresh host opens it full height and may need no scroll.
+			await embedded_focus_boundary(main,locale)
+			for tester: bool in [true, false]:
+				main.queue_free(); await settle()
+				main = await open_cpu_host(tester)
+				fragment = main.efficiency_fragment
+				check(fragment.visible and fragment.after == bound, "Reopening the workbench retains the original official pair")
+				await feedback_stack(main,tester,locale+("-tester" if tester else "-ordinary-return"))
+			check(protected_state() == before_roles, "Switching feedback roles preserves scores, works, receipts and navigation")
 		else: print("NOT_RUN: renderer clip/focus/F8/Escape; run this suite without headless and with --capture-size=1280x720 --efficiency-fragment-capture")
 		main._start_level(&"ram_wait"); await settle()
 		check(not fragment.visible and fragment.before.is_empty(), "Leaving CPU clears the candidate instead of leaking it into another task")

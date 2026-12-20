@@ -25,10 +25,34 @@ func button_texts(scene: Node) -> Array[String]:
 	for node: Node in scene.find_children("*", "Button", true, false): texts.append(str((node as Button).text))
 	return texts
 
+func check_button_flash() -> void:
+	var button := Button.new()
+	root.add_child(button)
+	# Script runs skip the global listener. Exercise its real button-down binding.
+	root.get_node("UiFeel")._on_node_added(button)
+	button.button_down.emit()
+	var first: Tween = button.get_meta("ui_feel_tween")
+	var earned := Color("89e5be")
+	button.modulate = earned
+	button.button_down.emit()
+	var repeat: Tween = button.get_meta("ui_feel_tween")
+	check(not first.is_valid() and button.modulate == earned, "Repeated press preserves the new completion color")
+	check(button.self_modulate.r > 1.0, "A repeated press still lights the button")
+	repeat.custom_step(1.0)
+	check(button.modulate == earned and button.self_modulate == Color.WHITE, "Flash settles without restoring an obsolete task color")
+	button.button_down.emit()
+	var updated := Color("ffd27a")
+	button.modulate = updated
+	var active: Tween = button.get_meta("ui_feel_tween")
+	active.custom_step(1.0)
+	check(button.modulate == updated, "A status change during the flash survives its final frame")
+	button.free()
+
 func run() -> void:
 	root.size = Vector2i(1280, 720)
 	Typewriter.reset_seen()
 	ProjectSettings.set_setting("game/reduced_motion", false)
+	check_button_flash()
 	root.get_node("GameMode").set_mode(&"test")
 	var navigation: Node = root.get_node("TaskNavigation")
 	navigation.from_tree = false

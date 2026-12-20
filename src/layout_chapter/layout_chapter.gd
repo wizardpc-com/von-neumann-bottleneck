@@ -22,6 +22,7 @@ var runs: Array[LayoutRun] = []
 var comparable_runs: Dictionary[String, LayoutRun] = {}
 var trace_indices: Array[int] = []
 var trace_filter: int = 1
+var trace_filter_choice: OptionButton
 var trace_list: ItemList
 var case_index: int = 0
 var undo_stack: Array[Dictionary] = []
@@ -536,7 +537,7 @@ func _run_all() -> void:
 			var locate: Button = _button(results,_l("定位这单的未达标证据","Locate this case's unmet condition"),_locate_case_issue.bind(i))
 			locate.name = "LayoutLocateIssue"+str(i)
 			locate.disabled = not _case_evidence_matches(run,C.cases(level)[i])
-	_option(results,[_l("全部步骤","All steps"),_l("数据搬运","Transfers"),_l("批次边界与尾批","Batch boundaries and tail"),_l("结果输出","Outputs")],trace_filter,func(i: int) -> void: trace_filter=i; _select_trace(case_index))
+	trace_filter_choice = _option(results,[_l("全部步骤","All steps"),_l("数据搬运","Transfers"),_l("批次边界与尾批","Batch boundaries and tail"),_l("结果输出","Outputs")],trace_filter,func(i: int) -> void: trace_filter=i; _select_trace(case_index))
 	trace_list = ItemList.new(); trace_list.custom_minimum_size=Vector2(420,260); results.add_child(trace_list)
 	trace_list.item_selected.connect(_trace_selected)
 	var all_correct: bool = true
@@ -616,6 +617,7 @@ func _locate_case_issue(index: int) -> void:
 		return
 	if is_instance_valid(hint_layer) and hint_layer.visible: return
 	trace_filter = 0
+	trace_filter_choice.select(trace_filter)
 	_select_trace(index)
 	var row: int = -1
 	for i: int in trace_indices.size():

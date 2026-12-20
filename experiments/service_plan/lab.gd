@@ -63,6 +63,7 @@ var hint_button: Button
 var data_button: Button
 var restore_button: Button
 var mission: Label
+var mission_reading: ScrollContainer
 var journey_context
 var status: Label
 var draft_source: Label
@@ -141,6 +142,7 @@ func _ready() -> void:
 	var requested: int = get_node("/root/TaskNavigation").take_pending("service")
 	if _task_available(requested) and requested != task: change_task(requested)
 	else: build()
+	resized.connect(_fit_task_details)
 	get_node("/root/TaskNavigation").remember_candidate_visit("service",task)
 	_playtest_start()
 
@@ -174,7 +176,7 @@ func mission_text() -> String:
 		return Commissions.title(commission_mode,english)+tr2(" · 可选返修委托\n24份请求与机器不变；编辑自己的方案，运行，再按委托公开规格验收。可随时回到任务3与原结尾。", " · Optional follow-up\nSame24 requests and machine. Edit your plan, measure, then check the public specification. Task3 and the original ending remain available.")
 	var common: String = tr2("4条流×6次请求；同流保序，每组输入先到、整组算完再响应。脏淘汰和最终flush必须写回。\n", "4 streams × 6 requests; preserve each stream's order. Read group inputs, compute whole group, then respond. Dirty eviction and final flush write back.\n")
 	var goals: Array[String] = [tr2("1 · 少搬状态：总≤1420周期，状态读写≤600B，峰值≤350B；分数/最终状态必须精确。", "1 · Move less state: total≤1420 cycles, state reads+writes≤600B, peak≤350B; exact scores/final states."), tr2("2 · 及时服务：总≤1420周期，每流首响应≤320周期；分数/最终状态必须精确。", "2 · Prompt service: total≤1420 cycles, every stream first response≤320; exact scores/final states."), tr2("3 · 同一服务方案：总≤1420，首响应≤320，状态读写≤320B；分数/最终状态误差≤0.02。", "3 · One service plan: total≤1420, first responses≤320, state reads+writes≤320B; score/final-state errors≤0.02.")]
-	return common + goals[task] + tr2("\n硬容量512B；decoded状态64B/流，权重64B，最大组72B/项，另计真实编码临时空间。", "\nHard512B: decoded contexts64B/stream, weights64B, largest group72B/request, plus actual encoded temporary bytes.")
+	return common + goals[task] + tr2("\n512 B 预检：权重 64 B，每槽 64 B，最大组每项 72 B。\n按所选编码的最大缓冲需求预留，运行后显示实测峰值。", "\n512 B check: 64 B for weights, 64 B per slot, 72 B per request in the largest group.\nReserve the largest buffer the formats may need. Runs show the measured peak.")
 
 func guidance_text() -> String:
 	if commission_mode == 0: return tr2("先对照各流首响应与状态重新载入事件；少驻留并不等于少搬运。", "Compare first responses and state reload events. Less residency does not guarantee less traffic.")
@@ -227,7 +229,7 @@ func build() -> void:
 	data_button = button(tr2("公开数据 / 成本", "Public data / costs"), stages, show_public_data, "PublicData")
 	button(tr2("完整规格", "Full specification"),stages,show_specification,"ServiceSpecification")
 	button(tr2("追加委托", "Follow-ups"),stages,func() -> void: start_commission(maxi(commission_mode,0)),"ServiceCommissions")
-	var mission_reading := ScrollContainer.new(); mission_reading.name = "MissionReading"
+	mission_reading = ScrollContainer.new(); mission_reading.name = "MissionReading"
 	mission_reading.custom_minimum_size.y = 30
 	mission_reading.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page.add_child(mission_reading)
@@ -249,7 +251,7 @@ func build() -> void:
 		if chosen: selected_group = index
 		elif not group_list.get_selected_items().is_empty(): selected_group = group_list.get_selected_items()[-1]
 		refresh_actions())
-	group_selection = label(tr2("按住Ctrl逐组选中；连续组可一次合并。", "Ctrl-click groups; consecutive groups can be joined at once."),editor,13)
+	group_selection = label(group_selection_hint(),editor,13)
 	group_selection.name = "GroupSelection"
 	var motion := HBoxContainer.new(); editor.add_child(motion)
 	up_button = button(tr2("上移", "Move up"), motion, func() -> void: edit(Model.move(plan, selected_group, -1), selected_group - 1), "MoveUp")
@@ -340,7 +342,7 @@ func build() -> void:
 	hint_button.reparent(card_actions)
 	card_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	journey_context.toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	journey_context.toggle.toggled.connect(func(open: bool) -> void: mission_reading.custom_minimum_size.y = 150 if open else 30)
+	journey_context.toggle.toggled.connect(_fit_task_details.unbind(1))
 	summary = label(tr2("四条流不断更新历史、请求下一次结果。安排组与驻留，再运行自己的草稿。", "Four streams update history and request their next result. Arrange groups and residency, then run your draft."), measured_evidence, 14)
 	summary.reparent(overview); overview.move_child(summary,1)
 	var investigation := HBoxContainer.new(); measured_evidence.add_child(investigation)
@@ -376,6 +378,7 @@ func build() -> void:
 	evidence_tabs.tab_changed.connect(func(index: int) -> void:
 		response_chart.visible = index == 0
 		replay_row.visible = index == 0
+		if index == 1 and tree.get_selected() != null: tree.call_deferred("ensure_cursor_is_visible")
 		if index != 0: evidence_tabs.tabs_visible = true)
 	response_chart.playback_changed.connect(func(value: bool) -> void: response_play.text = tr2("暂停回放", "Pause replay") if value else tr2("回放首响应顺序", "Replay first responses"))
 	event_source = label("",event_panel,13)
@@ -401,11 +404,23 @@ func build() -> void:
 	evidence_tabs.current_tab = previous_tab if previous_tab != 4 or (commission_mode >= 0 and has_service_closure()) else 0
 	if persistent_session and not notice_key.is_empty(): status.text = session_notice()
 
+func _fit_task_details() -> void:
+	# At 720p the two scrollable panes share the same height budget as the collapsed editor.
+	var expanded: bool = journey_context.details.visible
+	var extra: float = clampf(size.y - 720.0,0.0,120.0)
+	mission_reading.custom_minimum_size.y = 90.0 + extra * 0.5 if expanded else 30.0
+	group_list.custom_minimum_size.y = 80.0 + extra * 0.5 if expanded else 140.0
+
 func refresh_mission() -> void:
 	mission.text = mission_overview_text() + ("\n" + hint_text() if hint_open else "")
 	_refresh_journey_context()
+func plan_counts(source: Dictionary) -> String:
+	var count: int = source.groups.size()
+	if not english: return "%d组 / %d状态槽" % [count,source.slots]
+	return "%d %s / %d %s" % [count,"group" if count == 1 else "groups",source.slots,"slot" if source.slots == 1 else "slots"]
+
 func refresh_groups() -> void:
-	draft_source.text = tr2("当前草稿 · %d组 / %d状态槽；从上到下执行（可拖动）", "Current draft · %d groups / %d slots; execute top to bottom (drag to move)") % [plan.groups.size(),plan.slots]
+	draft_source.text = tr2("当前草稿 · %s；从上到下执行（可拖动）", "Current draft · %s; execute top to bottom (drag to move)") % plan_counts(plan)
 	group_list.clear()
 	for index: int in plan.groups.size():
 		var tokens: PackedStringArray = []
@@ -448,13 +463,16 @@ func consecutive_selected_groups() -> bool:
 		if selected[index] != selected[index-1]+1: return false
 	return true
 
+func group_selection_hint() -> String:
+	return tr2("按住%s逐组选中", "%s-click groups") % ("⌘" if OS.get_name() == "macOS" else "Ctrl")
+
 func refresh_group_selection() -> void:
 	var selected: PackedInt32Array = group_list.get_selected_items()
 	var multiple: bool = selected.size() > 1
 	var consecutive: bool = consecutive_selected_groups()
 	merge_button.text = tr2("合并选中%d组", "Join %d selected") % selected.size() if multiple else tr2("合并下一组", "Join next")
 	set_action_disabled(merge_button,not consecutive if multiple else selected.is_empty() or selected_group >= plan.groups.size()-1)
-	group_selection.text = tr2("已选%d组 · 按住Ctrl逐组选中", "%d selected · Ctrl-click groups") % selected.size()
+	group_selection.text = tr2("已选%d组 · ", "%d selected · ") % selected.size() + group_selection_hint()
 	if multiple and not consecutive:
 		group_selection.text += tr2("；仅连续组可合并。", "; select consecutive groups to join.")
 	elif multiple:
@@ -494,20 +512,18 @@ func refresh_verdict() -> void:
 		var met: bool = Commissions.accepted(m,commission_mode) if commission_mode >= 0 else Model.accepted(m,task)
 		var verdict: String = tr2("限制成立", "Limits met") if met else tr2("未达标", "Limits unmet")
 		if not str(m.error).is_empty(): verdict = tr2("未执行", "Not executed")
-		measured_verdict.text = tr2("记录%d · ", "Record%d · ") % (selected_history+1)+verdict
+		measured_verdict.text = tr2("记录%d · ", "Record %d · ") % (selected_history+1)+verdict
 		if commission_mode < 0:
-			measured_verdict.text += " · "+(tr2("任务%d达标方案已保留", "Task%d successful plan retained") % (task+1) if earned else tr2("尚无任务%d达标方案", "No Task%d successful plan retained") % (task+1))
+			measured_verdict.text += " · "+(tr2("任务%d达标方案已保留", "Task %d successful plan retained") % (task+1) if earned else tr2("尚无任务%d达标方案", "No Task %d successful plan retained") % (task+1))
 		measured_verdict.tooltip_text = Commissions.feedback(m,commission_mode,english) if commission_mode >= 0 else measured_feedback(m,task)
-	if selected_history >= 0 and selected_history < history.size():
-		var measured: Dictionary = history[selected_history].metrics
-		measured_verdict.text += "\n" + (Commissions.feedback(measured,commission_mode,english) if commission_mode >= 0 else measured_feedback(measured,int(history[selected_history].get("task",task))))
-		measured_verdict.add_theme_color_override("font_color",Color("62dca7") if Model.accepted(measured,task) else Color("f2ba70"))
+		measured_verdict.text += "\n" + measured_verdict.tooltip_text
+		measured_verdict.add_theme_color_override("font_color",Color("62dca7") if met else Color("f2ba70"))
 	var next_unavailable: bool = true
 	next_button.tooltip_text = tr2("下一步依据已保留的达标方案；只查看旧记录不会获得当前合同。请在当前任务运行达标方案。", "Next follows retained successful plans. Viewing an old record does not earn the current contract; run a qualifying plan in this task.")
 	if commission_mode >= 0:
-		next_button.text = tr2("回到任务3", "Back to Task3"); next_unavailable = not support_plans.has(2)
+		next_button.text = tr2("回到任务3", "Back to Task 3"); next_unavailable = not support_plans.has(2)
 	elif task < 2:
-		next_button.text = tr2("继续任务%d", "Continue Task%d") % (task+2)
+		next_button.text = tr2("继续任务%d", "Continue Task %d") % (task+2)
 		next_unavailable = not earned or task+1 > unlocked
 	else:
 		next_button.text = tr2("回看服务成果", "Review service work"); next_unavailable = not has_service_closure()
@@ -636,18 +652,24 @@ func measured_feedback(metrics: Dictionary, contract: int) -> String:
 	if not str(metrics.error).is_empty(): return invalid_feedback(metrics)
 	if Model.accepted(metrics,contract): return tr2("当前任务约束成立；可以继续比较自己的其他方案。", "Current task limits met; keep comparing your own alternatives.")
 	var failures: Array[String] = []
-	var budgets: Array[Dictionary] = [{"name":tr2("总周期", "Total cycles"),"actual":int(metrics.total_cycles),"limit":1420}]
+	var budgets: Array[Dictionary] = [{"name":tr2("总周期", "Cycles"),"actual":int(metrics.total_cycles),"limit":1420}]
 	if contract == 0:
-		budgets.append({"name":tr2("峰值空间B", "Peak space B"),"actual":int(metrics.peak_bytes),"limit":350})
+		budgets.append({"name":tr2("峰值空间B", "Peak space"),"unit":" B","actual":int(metrics.peak_bytes),"limit":350})
 	if contract != 1:
-		budgets.append({"name":tr2("状态读写B", "State traffic B"),"actual":int(metrics.state_read_bytes)+int(metrics.state_write_bytes),"limit":600 if contract == 0 else 320})
+		budgets.append({"name":tr2("状态读写B", "State traffic"),"unit":" B","actual":int(metrics.state_read_bytes)+int(metrics.state_write_bytes),"limit":600 if contract == 0 else 320})
 	if contract > 0:
 		var latest_streams: PackedStringArray = []
 		for stream: int in metrics.first_stream_cycles.size():
 			if int(metrics.first_stream_cycles[stream]) == int(metrics.all_streams_first_cycle): latest_streams.append(char(65+stream))
 		budgets.append({"name":tr2("最晚首响应周期", "Latest first response")+" ("+"/".join(latest_streams)+")","actual":int(metrics.all_streams_first_cycle),"limit":320})
 	for budget: Dictionary in budgets:
-		if budget.actual > budget.limit: failures.append(tr2("%s %d / 上限%d，超出%d", "%s %d / limit%d, over by%d") % [budget.name,budget.actual,budget.limit,budget.actual-budget.limit])
+		if budget.actual <= budget.limit: continue
+		var unit: String = budget.get("unit","")
+		var excess: int = budget.actual-budget.limit
+		if english:
+			failures.append("%s %d%s, limit %d%s (+%d%s)" % [budget.name,budget.actual,unit,budget.limit,unit,excess,unit])
+		else:
+			failures.append("%s %d / 上限%d，超出%d" % [budget.name,budget.actual,budget.limit,excess])
 	var witness: Dictionary = QualityEvidence.build(metrics)
 	var tolerance: float = 0.02 if contract == 2 else 0.000000001
 	for key: String in ["max_error","max_state_error"]:
@@ -667,7 +689,7 @@ func select_run(index: int) -> void:
 	response_chart.configure_record(record,selected_history+1)
 	set_action_disabled(response_step,response_chart.first_responses.is_empty())
 	set_action_disabled(response_play,response_step.disabled or bool(ProjectSettings.get_setting("game/reduced_motion",false)))
-	summary.text = tr2("总%d周期 · 状态读写%dB · 峰值%dB\n分数误差%s · 最终状态误差%s", "Total%d cycles · state traffic%dB · peak%dB\nScore error%s · final-state error%s") % [m.total_cycles,m.state_read_bytes+m.state_write_bytes,m.peak_bytes,display_number(m.max_error),display_number(m.max_state_error)]
+	summary.text = tr2("总%d周期 · 状态读写%dB · 峰值%dB\n分数误差%s · 最终状态误差%s", "Total %d cycles · state traffic %d B · peak %d B\nScore error %s · final-state error %s") % [m.total_cycles,m.state_read_bytes+m.state_write_bytes,m.peak_bytes,display_number(m.max_error),display_number(m.max_state_error)]
 	if not str(m.error).is_empty(): summary.text = invalid_feedback(m)+"\n"+tr2("没有性能或精度结果：该方案在执行前被拒绝。修改草稿后重新运行；历史记录保留。", "No performance or quality result: this plan was rejected before execution. Edit and rerun; history is retained.")
 	tree.clear(); var root_item: TreeItem = tree.create_item()
 	for event: Dictionary in record.events:
@@ -732,7 +754,7 @@ func refresh_measured_source() -> void:
 	var measured: Dictionary = history[selected_history].metrics.plan
 	var formats: Array[String] = []
 	for stream: int in 4: formats.append(char(65+stream)+":"+str(measured.representations[stream]).to_upper())
-	measured_source.text = tr2("实测来源：%d组 / %d状态槽 · ", "Measured source: %d groups / %d slots · ") % [measured.groups.size(),measured.slots]+"  ".join(formats)
+	measured_source.text = tr2("实测来源：%s · ", "Measured source: %s · ") % plan_counts(measured)+"  ".join(formats)
 	if measured != plan: measured_source.text += tr2("\n草稿与此记录不同；上方是记录所用方案。", "\nDraft differs from this record; the source above belongs to the measurement.")
 
 	if event_source != null: event_source.text = measured_source.text
@@ -829,11 +851,11 @@ func measured_bill_text(record: Dictionary) -> String:
 	var m: Dictionary = record.metrics
 	var result: String = Commissions.feedback(m,commission_mode,english) if commission_mode >= 0 else measured_feedback(m,task)
 	if not str(m.error).is_empty(): return result+"\n\n"+tr2("执行前被拒绝；没有实测性能、响应或精度账单。", "Rejected before execution; no measured performance, response or quality bill.")
-	return result+"\n\n"+tr2("总%d周期 · 全部搬运%dB · 状态读写%dB · 峰值%dB\n周期费用：请求启动%d / 搬运%d / 运算%d / 提交%d / 编码%d\nA/B/C/D首响应%s\n状态读%d次 / 写%d次（最终flush%d次）· 复用%d次 / 淘汰%d次\n分数误差%s · 最终状态误差%s\n外存%d→%dB（含目录；最终档案与累计状态流量不同）", "Total%d cycles · all transfers%dB · state traffic%dB · peak%dB\nCycle costs: request setup%d / transfer%d / compute%d / commit%d / codec%d\nA/B/C/D first responses%s\nState reads%d / writes%d (final flush%d) · reuse%d / evictions%d\nScore error%s · final-state error%s\nBacking storage%d→%dB (includes directory; final archive differs from cumulative state traffic)") % [m.total_cycles,m.traffic_bytes,m.state_read_bytes+m.state_write_bytes,m.peak_bytes,m.request_cycles,m.transfer_cycles,m.compute_cycles,m.commit_cycles,m.codec_cycles,str(m.first_stream_cycles),m.state_reads,m.state_writes,m.flush_writes,m.state_hits,m.evictions,display_number(m.max_error),display_number(m.max_state_error),m.initial_backing_bytes,m.final_backing_bytes]
+	return result+"\n\n"+tr2("总%d周期 · 全部搬运%dB · 状态读写%dB · 峰值%dB\n周期费用：请求启动%d / 搬运%d / 运算%d / 提交%d / 编码%d\nA/B/C/D首响应%s\n状态读%d次 / 写%d次（最终flush%d次）· 复用%d次 / 淘汰%d次\n分数误差%s · 最终状态误差%s\n外存%d→%dB（含目录；最终档案与累计状态流量不同）", "Total %d cycles · all transfers %d B · state traffic %d B · peak %d B\nCycle costs: request setup %d / transfer %d / compute %d / commit %d / codec %d\nA/B/C/D first responses %s\nState reads %d / writes %d (final flush %d) · reuse %d / evictions %d\nScore error %s · final-state error %s\nBacking storage %d B → %d B (includes directory; final archive differs from cumulative state traffic)") % [m.total_cycles,m.traffic_bytes,m.state_read_bytes+m.state_write_bytes,m.peak_bytes,m.request_cycles,m.transfer_cycles,m.compute_cycles,m.commit_cycles,m.codec_cycles,str(m.first_stream_cycles),m.state_reads,m.state_writes,m.flush_writes,m.state_hits,m.evictions,display_number(m.max_error),display_number(m.max_state_error),m.initial_backing_bytes,m.final_backing_bytes]
 
 func show_measured_bill() -> void:
 	if selected_history < 0 or selected_history >= history.size(): return
-	show_detail_dialog("MeasuredBillReview",tr2("记录%d · 完整实测账单", "Record%d · Measured bill") % (selected_history+1),measured_source.text+"\n\n"+measured_bill_text(history[selected_history]))
+	show_detail_dialog("MeasuredBillReview",tr2("记录%d · 完整实测账单", "Record %d · Measured bill") % (selected_history+1),measured_source.text+"\n\n"+measured_bill_text(history[selected_history]))
 
 func show_detail_dialog(id: String, title_text: String, text: String) -> void:
 	var existing := get_node_or_null(id) as AcceptDialog

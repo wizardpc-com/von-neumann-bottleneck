@@ -47,7 +47,8 @@ func key(code: Key, command: bool = false) -> void:
 		root.push_input(event,true); await process_frame
 func click(control: Control) -> void:
 	check(root.get_visible_rect().encloses(control.get_global_rect()),"Clicked control fits the viewport: "+str(control.name))
-	var at: Vector2 = control.get_global_rect().get_center()
+	await click_at(control.get_global_rect().get_center())
+func click_at(at: Vector2) -> void:
 	var motion := InputEventMouseMotion.new(); motion.position = at; motion.global_position = at
 	root.push_input(motion,true)
 	for down: bool in [true,false]:
@@ -151,6 +152,15 @@ func run() -> void:
 		var eight: Array[Dictionary] = []
 		for i: int in 8: eight.append({"start":i*8,"end":(i+1)*8,"codec":"raw"})
 		ui.edit_plan(eight); await settle()
+		var board = ui.byte_boards[0]
+		await click_at(board.global_position + board.cell_rect(60).get_center())
+		var last_block: TreeItem = ui.blocks.get_root().get_child(7)
+		var hit_last: bool = false
+		for y: int in range(0,int(ui.blocks.size.y),4):
+			if ui.blocks.get_item_at_position(Vector2(16,y)) == last_block: hit_last = true; break
+		check(ui.selected_block == 7 and ui.blocks.get_selected() == last_block and hit_last,"Byte board selection brings the eighth block into view "+locale)
+		await click_at(board.global_position + board.cell_rect(0).get_center())
+		check(ui.selected_block == 0 and ui.blocks.get_selected() == ui.blocks.get_root().get_child(0),"Clicking byte zero returns selection to the first block "+locale)
 		check(ui.split_button.disabled and not ui.split_at.editable and ui.split_range.text == ("8-block limit" if locale == "en" else "已达8块"),"Eight-block cap has visible local reason")
 		layout(locale+" limit 1280x720")
 		await screenshot(locale+"-block-limit")

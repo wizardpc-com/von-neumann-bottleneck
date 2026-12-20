@@ -19,8 +19,32 @@ func check(condition: bool, message: String) -> void:
 		push_error(message)
 
 
+func _check_modal_focus() -> void:
+	var host := Control.new()
+	root.add_child(host)
+	var launcher := Button.new()
+	host.add_child(launcher)
+	var book: Control = handbook_type.new()
+	book.standalone_entry = false
+	host.add_child(book)
+	launcher.grab_focus()
+	for term: StringName in [&"cache", &"not_gate", &"cache"]:
+		book.open_handbook(term)
+		var last: Control = book.diagram_controls.get_child(1) if term == &"not_gate" else book.term_tree
+		check(book.search_edit.has_focus(), "Opening the handbook focuses search")
+		check(last.find_next_valid_focus() == book.close_button, "Tab stays above the launcher: " + String(term))
+		check(book.close_button.find_prev_valid_focus() == last, "Reverse Tab reaches the last visible handbook action: " + String(term))
+		if term == &"not_gate":
+			check(book.term_tree.find_next_valid_focus() == book.detail_diagram.input_buttons[0], "Interactive practice remains in the Tab order")
+	var escape := InputEventKey.new()
+	escape.pressed = true
+	escape.keycode = KEY_ESCAPE
+	check(book.handle_escape(escape) and launcher.has_focus(), "Escape restores the original launcher after changing topics")
+	host.free()
+
 func _run() -> void:
 	handbook_type = load("res://src/ui/terminology_handbook.gd")
+	_check_modal_focus()
 	var handbook: Variant = handbook_type.new()
 	root.add_child(handbook)
 	await process_frame

@@ -42,6 +42,36 @@ func check_host_route(host: Control, tester: bool) -> void:
 	launcher.pressed.emit(); await settle()
 	check(host.journey_observatory == observatory and observatory.visible,"Host reuses one observatory instance")
 	observatory.close(); await settle()
+func check_map_search_return(map: Control) -> void:
+	map.search.text = "chapter_"
+	map.search.text_changed.emit(map.search.text)
+	await settle()
+	map.list_scroll.scroll_vertical = int(map.list_scroll.get_v_scroll_bar().max_value)
+	await settle()
+	var offset: int = map.list_scroll.scroll_vertical
+	check(offset > 0, "Cross-chapter results overflow the map panel")
+	var last: Button = map.list_rows.get_child(-1)
+	var key: String = last.get_meta("task_key")
+	last.pressed.emit()
+	await settle()
+	check(map.detail_view.visible and map.selected.key == key, "Last result shows its own details")
+	map.list_button.pressed.emit()
+	await settle()
+	check(map.list_view.visible and map.list_scroll.scroll_vertical == offset, "Returning from details preserves search scroll")
+	map.search.text = "chapter_3/"
+	map.search.text_changed.emit(map.search.text)
+	await settle()
+	check(map.list_scroll.scroll_vertical == 0 and map.list_rows.get_child_count() == 6, "Changed query starts at the first new result")
+	map.list_rows.get_child(0).pressed.emit()
+	map.search.text = ""
+	map.search.text_changed.emit("")
+	check(map.detail_view.visible and not map.view_buttons.visible, "Clearing search in details removes search tabs")
+	map.search.text = "chapter_3/"
+	map.search.text_changed.emit(map.search.text)
+	map.search.text = ""
+	map.search.text_changed.emit("")
+	check(map.list_view.visible and not map.view_buttons.visible, "Clearing search in the list restores chapter browsing")
+
 func digest(data: PackedByteArray) -> String:
 	var hash := HashingContext.new(); hash.start(HashingContext.HASH_SHA256); hash.update(data); return hash.finish().hex_encode()
 func disk_snapshot() -> Dictionary:
@@ -176,6 +206,7 @@ func run() -> void:
 				var control: Control = map.find_child(control_name,true,false)
 				check(control != null and root.get_visible_rect().encloses(control.get_global_rect()),"Map navigation fits:"+locale+str(tester)+control_name)
 			await check_host_route(map,tester)
+			if not tester: await check_map_search_return(map)
 			map.queue_free(); await settle()
 	ProjectSettings.set_setting("application/config/version",old_version)
 	ProjectSettings.set_setting("playtest/offline_tester",old_tester); feedback_toolbar.visible = old_toolbar_visible

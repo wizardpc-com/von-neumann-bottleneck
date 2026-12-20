@@ -56,6 +56,7 @@ func _run() -> void:
 	await process_frame
 
 	var scene: PackedScene = load("res://src/ui/main.tscn")
+	await _check_mission_first_screen(scene)
 	var main: Control = scene.instantiate()
 	root.add_child(main)
 	for _frame: int in range(4):
@@ -173,10 +174,12 @@ func _run() -> void:
 	var inherited_history: Array = main.get("run_history")
 	_assert(inherited_history.size() == 1 and int(inherited_history[0]["cycles"]) == 257 and bool(inherited_history[0]["bypass_cache"]), "2-2 must inherit 2-1's qualifying direct-memory receipt as its read-only Before evidence.")
 	var inherited_receipts: Array = main.call("_completion_receipts")
+	_assert(main.journey_context.live_action.contains("Direct run recorded" if root.get_node("Localization").current_locale() == "en" else "已有直接取数记录"), "2-2 asks for nearby storage when 2-1 already supplies the direct path.")
 	_assert(inherited_receipts.size() == 1 and inherited_receipts[0].level_id == &"distant_reads" and catalog.call("is_qualifying_paired_baseline", &"nearby_storage", inherited_receipts[0]), "Paired evidence must remain owned by 2-1 and pass an explicit strict-configuration check instead of being rewritten as a 2-2 receipt.")
 	main.call("_select_cache", 1, true)
 	main.call("_run_simulation", "Official Test Set")
 	var nearby: SimulationTraceType = main.get("current_trace")
+	_assert(not _reveals_cache_term(main.run_summary_label.text) and not main.run_summary_label.text.to_lower().contains("hit"), "2-2 playback does not name hits before reviewing the finding.")
 	_assert(int(nearby.metrics["total_cycles"]) == 105 and int(nearby.metrics["cache_misses"]) == 4 and int(nearby.metrics["cache_hits"]) == 12, "2-2 must show a first fetch followed by nearby reuse on every line.")
 	_assert(not bool(locality_state.call("completed_levels").get(&"nearby_storage", false)), "2-2 must keep the nearby mechanism unnamed until the player reviews the successful comparison.")
 	_assert(not locality_state.call("concept_unlocked", &"cache") and not (main.get("level_completion_overlay") as Control).visible, "The successful run must leave Trace and Profiler evidence visible before terminology is revealed.")
@@ -315,11 +318,14 @@ func _run() -> void:
 	_assert(int(capstone_baseline.metrics["total_cycles"]) == 642 and not bool(main.get("current_goal_met")), "2-7 must start from a new unresolved workload without suggesting a solution.")
 	_assert((main.get("result_label") as Label).get_theme_color("font_color") == main.WARNING, "A correct official result over the speed target must remain a warning, distinct from completing the goal.")
 	_assert(main.result_label.text.ends_with(main.call("_t", &"chapter2.result.over_limit", [642, 145, 497])), "The unresolved capstone must colocate the measured 642 cycles, public 145-cycle limit and 497-cycle overrun.")
-	_assert_result_inspection(main)
-	await process_frame
+	# Inspect opens a second docked window and can split the original test bench.
+	for frame: int in 4: await process_frame
 	var result: Label = main.get("result_label")
 	var evidence_scroll: ScrollContainer = result.get_parent().get_parent()
 	_assert(evidence_scroll.get_global_rect().encloses(result.get_global_rect()), "The initial capstone result must show outcome, actual/expected values and time without scrolling through debug inputs.")
+	_assert(evidence_scroll.scroll_vertical == 0 and _fully_visible(main.result_trace_button), "The initial capstone inspection action is reachable at the top of the evidence scroll.")
+	_assert_result_inspection(main)
+	await process_frame
 	_assert(not catalog.call("capstone_modified_experiment_seen", locality_state.call("receipts_for", &"capstone")), "The exact authored capstone baseline must not count as the first modified experiment.")
 	var capstone_profiler: Tree = main.get("profiler_tree")
 	var raw_cycles: TreeItem = capstone_profiler.get_root().get_child(0)
@@ -481,6 +487,37 @@ func _assert_result_inspection(main: Control) -> void:
 	_assert(_inspection_authority(main) == before, "Result inspection preserves judgment, unfinished playback, all saved game authority and protected save bytes.")
 
 
+func _check_mission_first_screen(scene: PackedScene) -> void:
+	var localization: Node = root.get_node("Localization")
+	var original_locale: String = localization.current_locale()
+	var original_size := root.size
+	var original_scale := root.content_scale_size
+	var mode: Node = root.get_node("GameMode")
+	mode.set_mode(&"test")
+	root.size = Vector2i(1280, 720)
+	root.content_scale_size = Vector2i(1280, 720)
+	for locale: String in ["zh_CN", "en"]:
+		localization.set_locale(locale)
+		var host: Control = scene.instantiate()
+		root.add_child(host)
+		for frame: int in 4: await process_frame
+		host._start_level(&"nearby_storage")
+		for frame: int in 6: await process_frame
+		var card: Control = host.journey_context
+		_assert(host.workbench_goal_label.text == host._t(&"chapter2.workbench.nearby_goal") and host.test_goal_label.text == host._t(&"chapter2.test_bench.nearby_goal") and host.mission_judgment_buttons.is_empty(), locale + ": 2-2 compares two paths without asking for a judgment.")
+		var early: String = (card.action_label.text + card.verify_label.text + card.context_label.text + host.device_detail_labels[&"TestBench"].text).to_lower()
+		_assert(not _reveals_cache_term(early) and not early.contains("hit") and not early.contains("miss "), locale + ": 2-2 keeps nearby storage terminology until review.")
+		host._start_level(&"access_order")
+		for frame: int in 6: await process_frame
+		_assert(_fully_visible(card.verify_label) and card.verify_label.text.contains("105"), locale + ": 2-4 shows the entire official target on the first 720p screen.")
+		host.queue_free()
+		await process_frame
+	root.size = original_size
+	root.content_scale_size = original_scale
+	localization.set_locale(original_locale)
+	mode.set_mode(&"game")
+
+
 func _additional_result_checks(scene: PackedScene) -> void:
 	var main: Control = scene.instantiate()
 	root.add_child(main)
@@ -490,9 +527,14 @@ func _additional_result_checks(scene: PackedScene) -> void:
 	main.call("_apply_program")
 	main.call("_run_simulation", "Official Test Set")
 	_assert(not main.current_trace.passed and main.result_label.text.begins_with(main.call("_t", &"outcome.incorrect")) and not main.result_trace_button.visible, "A valid program with incorrect output must explain output failure before any performance navigation.")
+	main.call("_open_instrument", &"profiler", true)
+	for frame: int in 4: await process_frame
+	_assert_evidence_layout(main)
 	main.call("_run_simulation", "Debug Data")
 	_assert_debug_result(main)
 	var edits: Dictionary = {"signals":0}
+	main.call("_highlight_source_line", 2)
+	_assert(not main.editor.get_line_background_color(1).is_equal_approx(Color.TRANSPARENT), "An observed source line is marked before the insertion.")
 	main.editor.text_changed.connect(func() -> void: edits.signals += 1)
 	main.editor.set_caret_line(0)
 	main.editor.set_caret_column(0)
@@ -500,11 +542,40 @@ func _additional_result_checks(scene: PackedScene) -> void:
 	await process_frame
 	_assert(int(edits.signals) > 0 and main.program_dirty, "The actual CodeEdit insertion emits its editing signal and leaves an unapplied draft.")
 	_assert(main.current_trace == null and not main.result_trace_button.visible, "Even an unapplied draft invalidates the current result and its event action.")
+	for line: int in main.editor.get_line_count():
+		_assert(main.editor.get_line_background_color(line).is_equal_approx(Color.TRANSPARENT), "No shifted source highlight survives draft insertion on line %d." % line)
+	var draft_notice: String = main.journey_context.evidence_label.text
+	for dataset: String in ["Debug Data", "Official Test Set"]:
+		main.call("_run_simulation", dataset)
+		_assert(main.current_trace == null and main.journey_context.evidence_label.text == draft_notice, "Blocked %s preserves the draft warning until a measurement exists." % dataset)
 	var before: String = _inspection_authority(main)
 	main.call("_inspect_result_trace")
 	_assert(_inspection_authority(main) == before and main.current_trace == null, "An old signal after draft invalidation is a protected no-op, not a replay from history.")
 	main.queue_free()
 	await process_frame
+
+
+func _assert_evidence_layout(main: Control) -> void:
+	var entry: Button = main.terminology_handbook.entry_button
+	var bar: ProgressBar = main.trace_progress
+	_assert(_fully_visible(entry) and _fully_visible(bar) and bar.size.y >= 9.0, "Handbook and playback progress retain their full bounds.")
+	_assert(not entry.get_global_rect().intersects(bar.get_global_rect()) and not entry.get_global_rect().intersects(main.playback_label.get_global_rect()), "Handbook leaves the playback caption and progress endpoint clear.")
+	var tree: Tree = main.profiler_tree
+	var font: Font = tree.get_theme_font("font")
+	var font_size: int = tree.get_theme_font_size("font_size")
+	var row := tree.get_root()
+	while row != null and row.get_metadata(0) == null:
+		row = row.get_next_in_tree()
+	_assert(row != null and tree.is_visible_in_tree(), "Profiler exposes measured event rows.")
+	if row == null: return
+	var indent: int = tree.get_theme_constant("item_margin")
+	var group_width: float = font.get_string_size(row.get_parent().get_text(0), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	_assert(tree.get_column_width(0) >= 2 * indent + group_width, "Profiler fits the fetch group heading.")
+	_assert(tree.get_column_width(1) >= font.get_string_size(row.get_text(1), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, "Profiler retains the data block or cache line value.")
+	while row != null:
+		var prefix: String = row.get_text(0).get_slice(" · A[", 0)
+		_assert(tree.get_column_width(0) >= 3 * indent + font.get_string_size(prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, "Profiler fits cycle and source line: " + prefix)
+		row = row.get_next()
 
 
 func _fully_visible(control: Control) -> bool:
@@ -549,10 +620,13 @@ func _capture_outcomes(scene: PackedScene) -> void:
 			main.call("_run_simulation", "Official Test Set")
 			main.call("_open_instrument", &"test_bench", true)
 			for frame: int in 4: await process_frame
+			var name: String = locale + "-" + str(dimensions.x) + "x" + str(dimensions.y)
+			_assert(root.get_texture().get_size() == Vector2(dimensions), name + ": the rendered viewport matches the requested capture size.")
+			var body: ScrollContainer = main.result_label.get_parent().get_parent()
+			_assert(body.scroll_vertical == 0, name + ": the first result is visible without scrolling.")
 			_assert(main.result_label.text.ends_with(main.call("_t", &"chapter2.result.over_limit", [210,145,65])), "Both locales render the original legal 210/145/+65 result.")
 			_assert(_fully_visible(main.result_label) and _fully_visible(main.result_trace_button) and _fully_visible(main.official_run_button), "Default result, cycle condition, manual evidence action and Run remain fully inside the original window and Scroll.")
 			_assert(main.result_label.get_theme_font_size("font_size") == 20, "The result keeps its original 20px native text.")
-			var name: String = locale + "-" + str(dimensions.x) + "x" + str(dimensions.y)
 			await _capture_frame(name + "-result")
 			var before: String = _inspection_authority(main)
 			var point: Vector2 = main.result_trace_button.get_global_rect().get_center()
@@ -567,6 +641,8 @@ func _capture_outcomes(scene: PackedScene) -> void:
 				root.push_input(mouse, true)
 				await process_frame
 			_assert(not main.playback_running and main.selected_profiler_event_index >= 0 and _inspection_authority(main) == before, "Actual pointer inspection selects an original event without completing or writing game authority.")
+			for frame: int in 4: await process_frame
+			_assert_evidence_layout(main)
 			await _capture_frame(name + "-trace")
 			main.call("_open_instrument", &"test_bench", true)
 			main.result_trace_button.grab_focus()

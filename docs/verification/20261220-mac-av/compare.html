@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>实验室视听对照 · 冯·诺依曼瓶颈</title>
+<style>
+:root { color-scheme:light; --ink:#162f3b; --mute:#425c66; --line:#c6d4d5; --accent:#12675f; --paper:#f5f7f4 }
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.65 system-ui,"Microsoft YaHei","PingFang SC",sans-serif }
+main,header { width:min(1080px,92%); margin:auto }
+header,.row,nav,.actions { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1.3rem; justify-content:space-between }
+header { padding:1rem 0; border-bottom:1px solid var(--line); font-size:.9rem }
+header strong::before { content:""; display:inline-block; width:.75rem; height:.75rem; margin-right:.7rem; border-radius:50%; background:#c6853e }
+a { color:var(--accent); text-decoration-thickness:1px; text-underline-offset:.22em }
+a:hover { text-decoration-thickness:2px }
+h1,h2,h3,p,figure,fieldset { margin:0 }
+h1,h2 { font-size:clamp(1.5rem,4vw,2rem); line-height:1.3; letter-spacing:.02em }
+h3 { font-size:1.14rem }
+section { padding-block:1.6rem; scroll-margin-top:.5rem }
+p,small,footer { color:var(--mute) }
+p { margin-top:.45rem }
+small,footer,.hint { font-size:.88rem }
+:focus-visible { outline:3px solid #a84e08; outline-offset:4px }
+.tools { margin:1.15rem 0 .8rem; align-items:flex-end }
+select { max-width:100%; padding:.6rem 1rem; color:var(--ink); background:white; border:1px solid #8ea7aa; border-radius:.5rem; font:inherit; min-height:46px }
+.control { display:grid; gap:.3rem; min-width:0; max-width:100%; font-size:.94rem }
+fieldset { border:0; padding:0; display:flex; gap:4px; min-width:0; flex-wrap:wrap }
+fieldset label { position:relative; cursor:pointer; flex:1 1 auto }
+fieldset input { position:absolute; opacity:0; width:1px; height:1px }
+fieldset span { display:block; text-align:center; padding:.55rem 1.2rem; min-height:46px; border:1px solid var(--line); border-radius:.45rem; background:white }
+fieldset label:hover span { border-color:var(--accent) }
+fieldset input:checked + span { background:var(--ink); color:white; border-color:var(--ink) }
+fieldset input:focus-visible + span { outline:3px solid #a84e08; outline-offset:2px }
+.stage { --cut:50%; position:relative; aspect-ratio:16/9; background:#dae5e4; border-radius:.6rem; overflow:hidden; box-shadow:0 1px 6px #132c351f }
+.stage img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; display:block }
+.stage[data-view="a"] #b,.stage[data-view="b"] #a { visibility:hidden }
+.stage[data-view="split"] #a { clip-path:inset(0 calc(100% - var(--cut)) 0 0) }
+.stage[data-view="split"]::after { position:absolute; content:""; left:var(--cut); top:0; bottom:0; width:2px; background:white; box-shadow:0 0 4px #132c35 }
+#slider { accent-color:var(--accent); display:block; width:100%; margin:.2rem 0; height:2.4rem; cursor:ew-resize }
+.actions { padding:.65rem 0; border-bottom:1px solid var(--line); font-size:.95rem }
+.actions a { padding:.25rem 0 }
+#current { font-weight:700 }
+#note { color:var(--ink) }
+#sound { border-top:1px solid var(--line) }
+article { padding:1.15rem 0 }
+article + article { border-top:1px solid var(--line) }
+.players { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin:.8rem 0 0 }
+.players div { min-width:0; padding:.9rem; border:1px solid var(--line); border-radius:.6rem; background:white }
+audio { display:block; margin-top:.5rem; width:100%; max-width:100% }
+.candidate { color:var(--accent); font-size:.88rem; font-weight:500; margin-left:.5rem }
+footer { padding:1.25rem 0 2.5rem; border-top:1px solid var(--line) }
+@media (max-width:640px) {
+ .players { grid-template-columns:100% }
+ .control,fieldset { width:100% }
+ fieldset span { padding:.55rem .5rem }
+ .actions { gap:.15rem .5rem }
+ .actions strong { width:100% }
+ section { padding-block:1.2rem }
+}
+@media (forced-colors:active) { fieldset input:checked + span { outline:3px solid Highlight; outline-offset:-4px } }
+</style>
+</head>
+<body>
+<header>
+  <strong>冯·诺依曼瓶颈</strong>
+  <nav aria-label="页内导航"><a href="#visual">画面对照</a><a href="#sound">声音试听</a></nav>
+</header>
+<main>
+<section id="visual" aria-labelledby="heading">
+  <div class="row"><h1 id="heading">实验室视听对照</h1><small>Mac · 2026.12.20</small></div>
+  <p>先看灯罩、信封折线和机架底座，再切换到近景检查书页与铭牌。</p>
+  <div class="tools row">
+    <label class="control">对照场景
+      <select id="scene">
+        <option data-a="visual/base-work-zh.png" data-b="visual/r8-work-zh.png" data-left="共同起点" data-right="第八轮" data-note="同一作品回访镜头。留意桌面高光、书桌左侧机架、作品墙下沿和章灯。">实验室全景 · 中文作品回访</option>
+        <option data-a="visual/base-empty-en.png" data-b="visual/r3-empty-en.png" data-left="共同起点" data-right="第三轮" data-note="英文空档，地球仪尚未点亮。这组原图为 1600 × 900。">实验室全景 · 英文空档</option>
+        <option data-a="visual/r2-work-zh.png" data-b="visual/r3-work-zh.png" data-left="第二轮" data-right="第三轮" data-note="第二轮先改灯光，第三轮恢复陶瓷表面层次，补上灯罩下沿、信封折线和封口。">桌面 · 陶瓷与灯光</option>
+        <option data-a="visual/study-24.png" data-b="visual/study-36.png" data-left="调暗 24% · 采用" data-right="调暗 36% · 备选" data-note="同一灯光下的材质试样。比较灯池与阴影，右侧备选的桌面更偏灰。">桌面 · 两档材质试样</option>
+        <option data-a="visual/r3-work-zh.png" data-b="visual/r4-rack-zh.png" data-left="第三轮" data-right="第四轮机架样品" data-note="看左侧机架底部与桌背之间的承重和线缆。这里尚未改变屏幕采样。">机架 · 支座与线缆</option>
+        <option data-a="visual/r4-rim-ruler.png" data-b="visual/r5-rim-ruler.png" data-left="第四轮" data-right="第五轮" data-note="侧面诊断镜头临时以 64 对明暗条显示整圈纹理坐标。标尺仅用于检查侧边密度，游戏中使用布纹。">书封 · 纹理标尺</option>
+        <option data-a="visual/r5-rim-cloth.png" data-b="visual/r6-rim-cloth.png" data-left="第五轮" data-right="第六轮" data-note="固定侧面诊断镜头。旧支座穿过纸页，薄垫收进了封底与桌面之间。">书封 · 侧面穿插</option>
+        <option data-a="visual/r6-rim-focus.png" data-b="visual/r7-rim-focus.png" data-left="第六轮" data-right="第七轮" data-note="实际手册聚焦角度。书封曾遮住下方的笔画，修正后文字完整，牌面和点击区域未动。">手册 · 中文铭牌</option>
+        <option data-a="visual/r6-settings-en.png" data-b="visual/r7-settings-en.png" data-left="第六轮" data-right="第七轮" data-note="英文 Settings 的 g 不再落到深色外框上。代价是普通视角的文字略小。">设置 · 英文铭牌</option>
+        <option data-a="visual/before-feedback-zh.png" data-b="visual/after-feedback-zh.png" data-left="修正前" data-right="第二轮" data-note="从房间信封进入，比较页眉、返回和隐私说明的对比度。未提交任何反馈。">房间页面 · 反馈</option>
+      </select>
+    </label>
+    <fieldset aria-label="画面版本" aria-describedby="help">
+      <label><input type="radio" name="view" value="a"><span>A 之前</span></label>
+      <label><input type="radio" name="view" value="b" checked><span>B 对照</span></label>
+      <label><input type="radio" name="view" value="split"><span>左右分屏</span></label>
+    </fieldset>
+  </div>
+  <figure>
+    <div class="stage" data-view="b" id="stage">
+      <img id="b" src="visual/r8-work-zh.png" alt="第八轮的中文作品回访" width="1280" height="720">
+      <img id="a" src="visual/base-work-zh.png" alt="共同起点的中文作品回访" width="1280" height="720">
+    </div>
+    <div id="slide" hidden>
+      <label for="slider" class="hint">分界位置 · 左侧 A，右侧 B</label>
+      <input id="slider" type="range" min="1" max="99" value="50">
+    </div>
+    <figcaption>
+      <div class="actions">
+        <strong id="current" aria-live="polite">B · 第八轮</strong>
+        <a id="rawA" target="_blank" rel="noopener" href="visual/base-work-zh.png">A 原图 · 共同起点</a>
+        <a id="rawB" target="_blank" rel="noopener" href="visual/r8-work-zh.png">B 原图 · 第八轮</a>
+      </div>
+      <p id="note">同一作品回访镜头。留意桌面高光、书桌左侧机架、作品墙下沿和章灯。</p>
+    </figcaption>
+  </figure>
+  <p class="hint" id="help">用 Tab 移动焦点，方向键切换版本或调节分界线。原图在新标签页打开。</p>
+  <p class="hint">Apple M2 · Godot 4.7.1 stable · OpenGL Compatibility。中文回访画面中的 3 / 57 来自隔离测试档。脚本通过教学控制器接线、调试和重接，并通过创作接口生成、保存了 32 单元作品 QA · Dawn。这次采集没有逐关打通前置任务。</p>
+  <noscript>本地脚本没有启用。上方两个原图链接仍可查看共同起点与第八轮。</noscript>
+</section>
+<section id="sound" aria-labelledby="listen">
+  <h2 id="listen">声音试听</h2>
+  <p>点播放后才会响。建议用同一音量依次听两版，播放新片段会暂停上一段。</p>
+  <article>
+    <h3>七种机械提示</h3>
+    <p>每半秒一项，依次是接线、拒绝、运行、失败、达标、改进、保存。留意拒绝和失败的长短，以及达标与改进的音数。</p>
+    <div class="players">
+      <div>A · 原版单音<audio controls preload="none" aria-label="原版机械提示" src="audio/cues-before.wav"></audio></div>
+      <div>B · 多次触点<audio controls preload="none" aria-label="新版机械提示" src="audio/cues-after.wav"></audio></div>
+    </div>
+  </article>
+  <article>
+    <h3>双缓冲回放</h3>
+    <p>28 周期中有 12 周期同时计算和传输，每周期 150 毫秒。后两秒用于比较停止后的余音。</p>
+    <div class="players">
+      <div>A · 原运行氛围<audio controls preload="none" aria-label="原版双缓冲回放" src="audio/buffers-before.wav"></audio></div>
+      <div>B · D–A–E 声部<audio controls preload="none" aria-label="新版双缓冲回放" src="audio/buffers-after.wav"></audio></div>
+    </div>
+  </article>
+  <article>
+    <h3>《日班》<span class="candidate">房间配乐候选</span></h3>
+    <div class="players">
+      <div>开头 16 秒<audio controls preload="none" aria-label="日班开头十六秒" src="audio/day-shift.wav"></audio></div>
+      <p>全曲 86.4 秒，24 个音。这个独立样品尚未接入正式房间，等待 Windows 整合决定。运行氛围默认关闭。</p>
+    </div>
+  </article>
+  <p class="hint">这些 WAV 来自离线合成与游戏采样，单声道 22.05 kHz。提示音按音效总线 0.7、氛围与音乐按 0.3 导出。实际设备的混音、立体声、前后台切换及影片衔接需在游戏内复听。这里没有录制系统外放或影片配乐。</p>
+</section>
+<footer class="row"><span>共同起点 397f3f68 · 第八轮 53c6a49d</span><a href="#visual">回到画面</a></footer>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const scene = byId("scene");
+const slider = byId("slider");
+const modes = document.querySelectorAll('input[name="view"]');
+function position() {
+  byId("stage").style.setProperty("--cut", slider.value + "%");
+  slider.setAttribute("aria-valuetext", "左侧 A 占 " + slider.value + "%");
+}
+function show() {
+  const view = document.querySelector('input[name="view"]:checked').value;
+  const pair = scene.selectedOptions[0].dataset;
+  byId("stage").dataset.view = view;
+  byId("slide").hidden = view !== "split";
+  byId("current").textContent = view === "split" ? "左 A · 右 B" : view === "a" ? "A · " + pair.left : "B · " + pair.right;
+}
+function selectPair() {
+  const option = scene.selectedOptions[0];
+  const pair = option.dataset;
+  for (const [id, name] of [["a", pair.left], ["b", pair.right]]) {
+    const img = byId(id);
+    const link = byId("raw" + id.toUpperCase());
+    img.src = pair[id];
+    img.alt = option.textContent + "，" + name;
+    link.href = pair[id];
+    link.textContent = id.toUpperCase() + " 原图 · " + name;
+  }
+  byId("note").textContent = pair.note;
+  slider.value = "50";
+  position();
+  show();
+}
+scene.addEventListener("change", selectPair);
+modes.forEach(input => input.addEventListener("change", show));
+slider.addEventListener("input", position);
+const players = document.querySelectorAll("audio");
+players.forEach(player => player.addEventListener("play", () => {
+  players.forEach(other => { if (other !== player) other.pause(); });
+}));
+selectPair();
+</script>
+</body>
+</html>

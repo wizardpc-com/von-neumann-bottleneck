@@ -6,6 +6,31 @@
 `scripts/build-free-candidate.py` 的导出副本跳过历史验证目录，离线同伴试玩
 仍带入随包分发的截图。验证和构建日志保存在各自 `.godot` 运行目录。
 
+## 2026-12-20 双语全旅程和故障恢复
+
+用 Godot 4.7.1，从仓库根目录运行。每次 `verify-project.py` 都会显示隔离目录。以下 `QA` 指该目录中的 `project`。三个跨进程检查依次使用同一份已导入的隔离工程，各自写入专用测试档。
+
+```sh
+python3 scripts/verify-project.py --godot "$GODOT" \
+  --suite test_global_save --suite test_global_save_conflicts \
+  --suite test_save_signature_migration --suite test_creation_work_focus \
+  --suite test_lab_music_handoff --suite test_room_av_journey \
+  --suite test_room_av_journey_revisit --suite test_journey_journal
+python3 scripts/verify-save-restart.py --godot "$GODOT" --project "$QA"
+python3 scripts/verify-chapter-workspace-restart.py --godot "$GODOT" --project "$QA"
+python3 scripts/verify-creation-restart.py --godot "$GODOT" --project "$QA"
+```
+
+`test_room_av_journey` 在 Test 中按中文、英文各走一遍 60 个入口。独立交叉核对可另复制已导入的 QA 工程，在副本 `project.godot` 的 `[game]` 下指定 `edition="test"`。保留自定义用户目录开关，给每次运行指定未使用的 `VonNeumannBottleneckChecks/<run>/<suite>` 目录。保留验证脚本带入的任务清单。例子中的 `QA_TEST` 是此副本的路径。
+
+```sh
+"$GODOT" --headless --path "$QA_TEST" --script res://scripts/verify-journey-entries.gd -- --locale=zh_CN
+```
+
+英文改用 `--locale=en`，单独排查可加 `--start=1 --count=6`。索引从 1 开始。脚本通过地图进入和离开任务，核对场景、任务卡、返回定位及受保护存档。它不解锁关卡。作品墙首访用 `test_journey_journal` 的真实房间入口检查，直接发送 `works_requested` 没有墙面来源信息。
+
+在不同空白隔离档下用图形窗口运行 `test_full_journey_narrative.gd -- --full-journey-capture` 和 `test_locality_chapter_ui.gd -- --locality-outcome-capture`。第六章可在前者追加 `--service-context-capture`。用 `test_lab_music_handoff.gd` 检查实际声部创建和停止。无头模式只验证调度。焦点信号测试不覆盖操作系统休眠或真人试听。
+
 ## Product edition and final presentation checks · 2026-11-16
 
 Run `test_product_editions`, `test_final_product_presentation` and

@@ -25,8 +25,13 @@ func run() -> void:
 		root.get_node("TaskNavigation").pending = "chapter_4/fields"
 		var host = load("res://src/layout_chapter/layout_chapter.tscn").instantiate()
 		root.add_child(host); await settle()
-		host._run_all(); host.trace_filter = 0; host._select_trace(0)
+		host._run_all()
+		var filter := host.results.get_child(host.trace_list.get_index()-1) as OptionButton
+		filter.select(3); filter.item_selected.emit(3)
 		var measured: LayoutRun = host.runs[0]
+		check(host.trace_filter == 3 and host.trace_list.item_count < measured.events.size(),locale+": output filter narrows the measured trace")
+		host._locate_case_issue(0)
+		check(filter.selected == 0 and host.trace_filter == 0 and host.trace_list.item_count == measured.events.size(),locale+": locating evidence shows All steps in both selector and trace")
 		var event_index: int = -1
 		for index: int in measured.events.size():
 			if measured.events[index].kind == &"read" and measured.events[index].address >= 0:

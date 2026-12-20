@@ -280,6 +280,15 @@ func matrix(host: Control,locale: String) -> void:
 		fragment.media = null
 		check(authority(host)==before,"Media and reduced-motion presentation never change original authority")
 
+func focus_trace(stage: String,host: Control,tester: bool,panel: Control) -> void:
+	var owner := root.gui_get_focus_owner()
+	var fragment: Variant = host.connection_fragment
+	print("CPG_ESCAPE: ",JSON.stringify({"stage":stage,"locale":"en" if host.english else "zh_CN","tester":tester,
+		"root_focus":root.has_focus(),"owner":str(owner.get_path()) if owner != null else "none",
+		"panel":panel.is_visible_in_tree(),"viewport":str(panel.get_viewport().get_path()),
+		"feedback":fragment.feedback_active(),"expanded":fragment.body.is_visible_in_tree(),
+		"pressed":fragment.toggle_button.button_pressed,"paused":paused,"leave":host.custom_example_leave_dialog.visible}))
+
 func feedback(host: Control,tester: bool) -> void:
 	if DisplayServer.get_name()=="headless":
 		print("NOT_RUN: real CPG F8, focus and ancestor Window input require renderer")
@@ -292,6 +301,9 @@ func feedback(host: Control,tester: bool) -> void:
 	var fragment: Variant = host.connection_fragment
 	fragment.collapse(); await settle(); await activate(fragment.toggle_button)
 	fragment.step_buttons[1].grab_focus(); await stroke(KEY_SPACE)
+	var panel: Control = offline.panel if tester else moments.panel
+	focus_trace("before F8",host,tester,panel)
+	check(root.has_focus() and fragment.body.is_visible_in_tree() and fragment.step==1 and root.gui_get_focus_owner()==fragment.step_buttons[1],"Focused second observation is expanded before feedback")
 	var before: Dictionary = authority(host)
 	var scroll: ScrollContainer = fragment.get_parent().get_parent()
 	var previous_scroll: int = scroll.scroll_vertical
@@ -303,18 +315,32 @@ func feedback(host: Control,tester: bool) -> void:
 	fragment.select_step(2)
 	check(fragment.step==previous_step and scroll.scroll_vertical==previous_scroll,"Busy capture cannot advance or scroll the independent observations")
 	key(KEY_F8,false); await settle()
-	var panel: Control = offline.panel if tester else moments.panel
+	focus_trace("after F8",host,tester,panel)
 	check((offline.backdrop.visible if tester else moments.panel.visible) and panel.is_visible_in_tree() and panel.get_viewport()==root and panel.is_ancestor_of(root.gui_get_focus_owner()),"Actual role feedback owns the original viewport and focus")
 	check(paused if tester else paused==previous_pause,"Original role feedback pause semantics remain")
 	await frame(("en" if host.english else "zh_CN")+"-"+("tester" if tester else "ordinary")+"-feedback")
 	await stroke(KEY_ESCAPE)
+	focus_trace("first Escape",host,tester,panel)
 	check(not panel.is_visible_in_tree() and fragment.body.visible and root.gui_get_focus_owner()==fragment.step_buttons[1] and paused==previous_pause,"First Escape closes feedback only and returns the exact original step focus")
 	check(authority(host)==before,"Both feedback channels preserve the whole original Session/game/works/navigation authority")
+	# A real host Escape on a clean saved work would navigate away from this fixture.
+	var entry := host.find_child("CustomExample",true,false) as LineEdit
+	var original_text := entry.text
+	entry.text = "A B A C"
+	var leave: ConfirmationDialog = host.custom_example_leave_dialog
 	await stroke(KEY_ESCAPE)
-	check(not fragment.body.visible and root.gui_get_focus_owner()==fragment.toggle_button,"Second genuine-focus Escape collapses only the optional CPG fragment")
-	await activate(fragment.toggle_button)
-	host.train_button.grab_focus(); await stroke(KEY_ESCAPE)
-	check(fragment.body.visible,"Escape outside the fragment does not steal the original Host input")
+	focus_trace("second Escape",host,tester,panel)
+	check(not leave.visible and not fragment.body.visible and not fragment.toggle_button.button_pressed and root.gui_get_focus_owner()==fragment.toggle_button,"Second genuine-focus Escape collapses only the optional CPG fragment")
+	if leave.visible:
+		leave.hide(); await settle()
+	if not fragment.body.visible: await activate(fragment.toggle_button)
+	host.train_button.grab_focus(); await settle()
+	check(root.has_focus() and root.gui_get_focus_owner()==host.train_button and fragment.body.is_visible_in_tree() and not leave.visible,"Host Escape starts with Train focused outside the expanded fragment")
+	await stroke(KEY_ESCAPE)
+	focus_trace("host Escape",host,tester,panel)
+	check(fragment.body.visible and leave.visible and host.leaving_to_hub,"Escape outside the fragment reaches the host's pending example protection")
+	leave.hide(); entry.text = original_text; await settle()
+	check(authority(host)==before,"Fragment and host Escape preserve the original Session/game/works/navigation authority")
 	fragment.collapse(); await settle()
 	fragment.toggle_button.grab_focus(); await settle()
 	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value); await settle()

@@ -14,16 +14,18 @@ const GOALS_ZH := [
 	"受控设计：固定种子、起始片段、长度和机器，只改变样例、记忆或采样中的一项，再比较规则与实测输出。换种子或起始片段可自由探索，但不算设计证据。也可独立确认保存满意作品；相同输出仍是有效观察。",
 	"在旅程的最后，选一段你想留下的光纹，给它起名并保存。已保存的作品可以直接回看，也可以沿用它的配方另做一件。原作会保留。"
 ]
+# The published feedback manifest uses these authored goals as case-set inputs.
+# Keep wording-only revisions in goal() so they do not change task identity.
 const GOALS_EN := [
 	"Choose examples and learn a rule box, then send a predictive packet. The receiver restores from that packet only. Select a cell to trace the guess and correction. Exact restoration is sufficient evidence.",
 	"Compare RAW and predictive packets for the same source. Rules, headers and corrections all count. Short passages or large rule boxes may cost more.",
 	"Keep source, rule box and codec fixed while changing the machine to compare actual costs and earn this unit's evidence. Two extra delivery orders have 240000 / 223000-cycle deadlines; choose either lossless codec. Their receipts last for this session only.",
 	"Connect to sealed input and start practice. Commit one prediction before revealing its truth, then finish the remainder; the current model can connect to feedback only after the full round. Only the observed prefix appears, and reveal never trains secretly.",
 	"Compare one and two symbols of history: A may lead to B or C. Learn again and practise. Inspect which contexts separate and what their rules cost.",
-	"Learn from “ABAC · stable history, rare exceptions”. Practice on a related passage, then freeze the rules and check another. Which exceptions still trip up the rules? Select a revealed mismatch to see the context behind the guess.",
+	"Commission: continue an unseen passage from the same signal family. Learn the stable/exception sample, tune on separate practice, then check an unseen passage with frozen rules. Inspect which contexts the current history separates and where exceptions remain; trace causes only from revealed cells. Repeated checks are labelled seen.",
 	"First restore a predictive packet and finish a full commit/reveal round with the current rule box. Then disconnect the standard continuation, feed output back, and extend an initial passage. There is no hidden original or accuracy score.",
 	"Controlled design: fix seed, initial passage, length and machine; change exactly one of examples, history or sampling, then compare learned rules and real output. Seed/start variations are free exploration, not design evidence. Keep a chosen work independently; identical output remains a valid observation.",
-	"At the end of your journey, choose a signal you want to keep. Give it a name and save it. You can revisit a saved work or use its recipe to make another. The original stays yours."
+	"Name and confirm real output. Save its snapshot and full recipe. Play the snapshot, regenerate the recipe, and fork as distinct actions. Your choice forms the ending."
 ]
 const WORKBENCH_GOALS_ZH := [
 	"学习已选样例，发送预测包，确认原文无损复原。",
@@ -60,7 +62,14 @@ static func title(index: int, english: bool = false) -> String:
 	return number(i) + " " + (TITLES_EN if english else TITLES_ZH)[i]
 
 static func goal(index: int, english: bool = false) -> String:
-	return (GOALS_EN if english else GOALS_ZH)[clampi(index,0,IDS.size()-1)]
+	var i := clampi(index, 0, IDS.size() - 1)
+	if not english: return GOALS_ZH[i]
+	match IDS[i]:
+		"P3_check":
+			return "Learn from “ABAC · stable history, rare exceptions”. Practice on a related passage, then freeze the rules and check another. Which exceptions still trip up the rules? Select a revealed mismatch to see the context behind the guess."
+		"G3_keep":
+			return "At the end of your journey, choose a signal you want to keep. Give it a name and save it. You can revisit a saved work or use its recipe to make another. The original stays yours."
+	return GOALS_EN[i]
 
 static func workbench_goal(index: int, english: bool = false) -> String:
 	return (WORKBENCH_GOALS_EN if english else WORKBENCH_GOALS_ZH)[clampi(index,0,IDS.size()-1)]

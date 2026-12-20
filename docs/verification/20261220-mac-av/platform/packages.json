@@ -1,0 +1,728 @@
+[
+  {
+    "qa": "e81d95cc01c3",
+    "receipt": "boot-15bcdf3b414f47f19dfde00b3d38a56e",
+    "build": "vnb-game-v0.6.1-macqa-MacAV1220-game-397f3f68b7e1",
+    "commit": "397f3f68b7e1af32733846567a113772beabc741",
+    "edition": "game",
+    "package": {
+      "zip": "Von-Neumann-Bottleneck-macOS-vnb-game-v0.6.1-macqa-MacAV1220-game-397f3f68b7e1.zip",
+      "bytes": 234414434,
+      "sha256": "d9c2cf9fbdd5aaa9a9c3b987be29bb4c4d9b7f651db5397d59ca84494489f157"
+    },
+    "checks": {
+      "batch_identity": true,
+      "build_identity": true,
+      "candidate_feature": true,
+      "candidate_journey_tasks": true,
+      "candidate_profile_binding": true,
+      "capture_disabled": true,
+      "creation_export_configuration": true,
+      "creation_profile_locked": true,
+      "creation_resources": true,
+      "developer_helper_inert": true,
+      "edition_access": true,
+      "edition_feature": true,
+      "forty_tasks": true,
+      "isolated": true,
+      "locality_workspace_identity": true,
+      "mode_selection": true,
+      "no_precompleted_tasks": true,
+      "profile_identity": true,
+      "remote_default_off": true,
+      "repeated_workbench_auto_save": true,
+      "scheduling_product_entry": true,
+      "second_act_resources": true,
+      "server_excluded": true,
+      "system_workspace_identity": true,
+      "tests_excluded": true
+    },
+    "boot": [
+      {
+        "phase": "first",
+        "errors": [
+          "ERROR: 1 shaders of type ParticlesShaderGLES3 were never freed",
+          "ERROR: 1 RID allocations of type 'N5GLES36ShaderE' were leaked at exit."
+        ],
+        "known_exit_pair": true,
+        "returncode": 0,
+        "wall_seconds": 10.244,
+        "max_rss_bytes": 606715904,
+        "cpu_seconds": 5.289,
+        "display": "macOS",
+        "edition": "game",
+        "exit_gain": 0.37,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.7,
+        "lab_ms": 4351,
+        "lab_pixels": [
+          2560,
+          1440
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 17.0535,
+        "mode": 3,
+        "opening_ms": 1767,
+        "opening_pixels": [
+          2560,
+          1440
+        ],
+        "opening_watched": true,
+        "p95_ms": 24.599,
+        "screen_scale": 2.0,
+        "skip_ms": 4351,
+        "static_bytes": 0,
+        "unlocked": 19,
+        "video_seconds": 0.812020000000001,
+        "window_px": [
+          2560,
+          1440
+        ]
+      },
+      {
+        "phase": "reopen",
+        "errors": [
+          "ERROR: 1 shaders of type ParticlesShaderGLES3 were never freed",
+          "ERROR: 1 RID allocations of type 'N5GLES36ShaderE' were leaked at exit."
+        ],
+        "known_exit_pair": true,
+        "returncode": 0,
+        "wall_seconds": 6.805,
+        "max_rss_bytes": 588529664,
+        "cpu_seconds": 4.069,
+        "display": "macOS",
+        "edition": "game",
+        "exit_gain": 0.37,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.37,
+        "lab_ms": 2623,
+        "lab_pixels": [
+          2560,
+          1440
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 16.785,
+        "mode": 3,
+        "opening_watched": true,
+        "p95_ms": 23.782,
+        "screen_scale": 2.0,
+        "static_bytes": 0,
+        "unlocked": 19,
+        "video_seconds": 0.0,
+        "window_px": [
+          2560,
+          1440
+        ]
+      }
+    ],
+    "boot_passed": false
+  },
+  {
+    "qa": "e9a67cf22589",
+    "receipt": "boot-3bd525e90268424f8e521370c36d360b",
+    "build": "vnb-test-v0.6.1-macqa-MacAV1220-test-397f3f68b7e1",
+    "commit": "397f3f68b7e1af32733846567a113772beabc741",
+    "edition": "test",
+    "package": {
+      "zip": "Von-Neumann-Bottleneck-macOS-vnb-test-v0.6.1-macqa-MacAV1220-test-397f3f68b7e1.zip",
+      "bytes": 234414494,
+      "sha256": "e92e90171c9a86e2ba6f3a5bfd25cca3ebb24cdcf3ef351622e9cab8dcc15ade"
+    },
+    "checks": {
+      "batch_identity": true,
+      "build_identity": true,
+      "candidate_feature": true,
+      "candidate_journey_tasks": true,
+      "candidate_profile_binding": true,
+      "capture_disabled": true,
+      "creation_export_configuration": true,
+      "creation_profile_locked": true,
+      "creation_resources": true,
+      "developer_helper_inert": true,
+      "edition_access": true,
+      "edition_feature": true,
+      "forty_tasks": true,
+      "isolated": true,
+      "locality_workspace_identity": true,
+      "mode_selection": true,
+      "no_precompleted_tasks": true,
+      "profile_identity": true,
+      "remote_default_off": true,
+      "repeated_workbench_auto_save": true,
+      "scheduling_product_entry": true,
+      "second_act_resources": true,
+      "server_excluded": true,
+      "system_workspace_identity": true,
+      "tests_excluded": true
+    },
+    "boot": [
+      {
+        "phase": "first",
+        "errors": [
+          "ERROR: 1 shaders of type ParticlesShaderGLES3 were never freed",
+          "ERROR: 1 RID allocations of type 'N5GLES36ShaderE' were leaked at exit."
+        ],
+        "known_exit_pair": true,
+        "returncode": 0,
+        "wall_seconds": 8.537,
+        "max_rss_bytes": 561152000,
+        "cpu_seconds": 4.084,
+        "display": "macOS",
+        "edition": "test",
+        "exit_gain": 0.23,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.7,
+        "lab_ms": 2711,
+        "lab_pixels": [
+          1600,
+          900
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 17.0715,
+        "mode": 3,
+        "opening_watched": false,
+        "p95_ms": 23.493,
+        "screen_scale": 2.0,
+        "static_bytes": 0,
+        "unlocked": 60,
+        "video_seconds": 0.0,
+        "window_px": [
+          1600,
+          900
+        ]
+      },
+      {
+        "phase": "reopen",
+        "errors": [
+          "ERROR: 1 shaders of type ParticlesShaderGLES3 were never freed",
+          "ERROR: 1 RID allocations of type 'N5GLES36ShaderE' were leaked at exit."
+        ],
+        "known_exit_pair": true,
+        "returncode": 0,
+        "wall_seconds": 6.804,
+        "max_rss_bytes": 588005376,
+        "cpu_seconds": 4.069,
+        "display": "macOS",
+        "edition": "test",
+        "exit_gain": 0.23,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.23,
+        "lab_ms": 2612,
+        "lab_pixels": [
+          2560,
+          1440
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 16.4705,
+        "mode": 3,
+        "opening_watched": false,
+        "p95_ms": 22.7,
+        "screen_scale": 2.0,
+        "static_bytes": 0,
+        "unlocked": 60,
+        "video_seconds": 0.0,
+        "window_px": [
+          2560,
+          1440
+        ]
+      }
+    ],
+    "boot_passed": false
+  },
+  {
+    "qa": "a75d4577c725",
+    "receipt": "boot-a1740570a39246e0b480f8a136f611ff",
+    "build": "vnb-game-v0.6.1-macqa-MacAV1220-game-83cfebc4cd29",
+    "commit": "83cfebc4cd29a734dc6eeffa138ed773d572ca5e",
+    "edition": "game",
+    "package": {
+      "zip": "Von-Neumann-Bottleneck-macOS-vnb-game-v0.6.1-macqa-MacAV1220-game-83cfebc4cd29.zip",
+      "bytes": 234455283,
+      "sha256": "1632def81d260c562d16200403aeb96f37834ad4352349dc6c4f7b7ac80bd5a7"
+    },
+    "checks": {
+      "batch_identity": true,
+      "build_identity": true,
+      "candidate_feature": true,
+      "candidate_journey_tasks": true,
+      "candidate_profile_binding": true,
+      "capture_disabled": true,
+      "creation_export_configuration": true,
+      "creation_profile_locked": true,
+      "creation_resources": true,
+      "developer_helper_inert": true,
+      "edition_access": true,
+      "edition_feature": true,
+      "forty_tasks": true,
+      "isolated": true,
+      "locality_workspace_identity": true,
+      "mode_selection": true,
+      "no_precompleted_tasks": true,
+      "profile_identity": true,
+      "remote_default_off": true,
+      "repeated_workbench_auto_save": true,
+      "scheduling_product_entry": true,
+      "second_act_resources": true,
+      "server_excluded": true,
+      "system_workspace_identity": true,
+      "tests_excluded": true
+    },
+    "boot": [
+      {
+        "phase": "first",
+        "errors": [
+          "ERROR: 1 shaders of type ParticlesShaderGLES3 were never freed",
+          "ERROR: 1 RID allocations of type 'N5GLES36ShaderE' were leaked at exit."
+        ],
+        "known_exit_pair": true,
+        "returncode": 0,
+        "wall_seconds": 9.646,
+        "max_rss_bytes": 563871744,
+        "cpu_seconds": 4.568,
+        "display": "macOS",
+        "edition": "game",
+        "exit_gain": 0.37,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.7,
+        "lab_ms": 3814,
+        "lab_pixels": [
+          1600,
+          900
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 17.003,
+        "mode": 3,
+        "opening_ms": 1717,
+        "opening_pixels": [
+          1600,
+          900
+        ],
+        "opening_watched": true,
+        "p95_ms": 21.692,
+        "screen_scale": 2.0,
+        "skip_ms": 3814,
+        "static_bytes": 0,
+        "unlocked": 19,
+        "video_seconds": 0.808732000000001,
+        "window_px": [
+          1600,
+          900
+        ]
+      },
+      {
+        "phase": "reopen",
+        "errors": [
+          "ERROR: 1 shaders of type ParticlesShaderGLES3 were never freed",
+          "ERROR: 1 RID allocations of type 'N5GLES36ShaderE' were leaked at exit."
+        ],
+        "known_exit_pair": true,
+        "returncode": 0,
+        "wall_seconds": 6.757,
+        "max_rss_bytes": 569999360,
+        "cpu_seconds": 3.94,
+        "display": "macOS",
+        "edition": "game",
+        "exit_gain": 0.37,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.37,
+        "lab_ms": 2594,
+        "lab_pixels": [
+          2560,
+          1440
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 16.7005,
+        "mode": 3,
+        "opening_watched": true,
+        "p95_ms": 22.255,
+        "screen_scale": 2.0,
+        "static_bytes": 0,
+        "unlocked": 19,
+        "video_seconds": 0.0,
+        "window_px": [
+          2560,
+          1440
+        ]
+      }
+    ],
+    "boot_passed": false
+  },
+  {
+    "qa": "470630831f2d",
+    "receipt": "boot-0669cf08e18c4de79117ca91c435c0f5",
+    "build": "vnb-test-v0.6.1-macqa-MacAV1220-test-83cfebc4cd29",
+    "commit": "83cfebc4cd29a734dc6eeffa138ed773d572ca5e",
+    "edition": "test",
+    "package": {
+      "zip": "Von-Neumann-Bottleneck-macOS-vnb-test-v0.6.1-macqa-MacAV1220-test-83cfebc4cd29.zip",
+      "bytes": 234455284,
+      "sha256": "85174e15cb702c3b2aeaa4ae7e1199e86ebf7382229d0cec2250f4f003ed0b19"
+    },
+    "checks": {
+      "batch_identity": true,
+      "build_identity": true,
+      "candidate_feature": true,
+      "candidate_journey_tasks": true,
+      "candidate_profile_binding": true,
+      "capture_disabled": true,
+      "creation_export_configuration": true,
+      "creation_profile_locked": true,
+      "creation_resources": true,
+      "developer_helper_inert": true,
+      "edition_access": true,
+      "edition_feature": true,
+      "forty_tasks": true,
+      "isolated": true,
+      "locality_workspace_identity": true,
+      "mode_selection": true,
+      "no_precompleted_tasks": true,
+      "profile_identity": true,
+      "remote_default_off": true,
+      "repeated_workbench_auto_save": true,
+      "scheduling_product_entry": true,
+      "second_act_resources": true,
+      "server_excluded": true,
+      "system_workspace_identity": true,
+      "tests_excluded": true
+    },
+    "boot": [
+      {
+        "phase": "first",
+        "errors": [
+          "ERROR: 1 shaders of type ParticlesShaderGLES3 were never freed",
+          "ERROR: 1 RID allocations of type 'N5GLES36ShaderE' were leaked at exit."
+        ],
+        "known_exit_pair": true,
+        "returncode": 0,
+        "wall_seconds": 8.427,
+        "max_rss_bytes": 539459584,
+        "cpu_seconds": 3.762,
+        "display": "macOS",
+        "edition": "test",
+        "exit_gain": 0.23,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.7,
+        "lab_ms": 2618,
+        "lab_pixels": [
+          1600,
+          900
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 16.5255,
+        "mode": 3,
+        "opening_watched": false,
+        "p95_ms": 21.764,
+        "screen_scale": 2.0,
+        "static_bytes": 0,
+        "unlocked": 60,
+        "video_seconds": 0.0,
+        "window_px": [
+          1600,
+          900
+        ]
+      },
+      {
+        "phase": "reopen",
+        "errors": [
+          "ERROR: 1 shaders of type ParticlesShaderGLES3 were never freed",
+          "ERROR: 1 RID allocations of type 'N5GLES36ShaderE' were leaked at exit."
+        ],
+        "known_exit_pair": true,
+        "returncode": 0,
+        "wall_seconds": 6.718,
+        "max_rss_bytes": 568934400,
+        "cpu_seconds": 3.992,
+        "display": "macOS",
+        "edition": "test",
+        "exit_gain": 0.23,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.23,
+        "lab_ms": 2584,
+        "lab_pixels": [
+          2560,
+          1440
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 16.7425,
+        "mode": 3,
+        "opening_watched": false,
+        "p95_ms": 22.979,
+        "screen_scale": 2.0,
+        "static_bytes": 0,
+        "unlocked": 60,
+        "video_seconds": 0.0,
+        "window_px": [
+          2560,
+          1440
+        ]
+      }
+    ],
+    "boot_passed": false
+  },
+  {
+    "qa": "febb35423981",
+    "receipt": "boot-e6f8d46ef1de4b9c9d909caa0de2b375",
+    "build": "vnb-game-v0.6.1-macqa-MacAV1220-game-53c6a49d0432",
+    "commit": "53c6a49d04327266bdb9e09937a6fae92e7ac5c1",
+    "edition": "game",
+    "package": {
+      "zip": "Von-Neumann-Bottleneck-macOS-vnb-game-v0.6.1-macqa-MacAV1220-game-53c6a49d0432.zip",
+      "bytes": 234455157,
+      "sha256": "142c649fcf20703d55cb1b70cc8712d65ca799d631b95ace75625bc6d7fafe7c"
+    },
+    "checks": {
+      "batch_identity": true,
+      "build_identity": true,
+      "candidate_feature": true,
+      "candidate_journey_tasks": true,
+      "candidate_profile_binding": true,
+      "capture_disabled": true,
+      "creation_export_configuration": true,
+      "creation_profile_locked": true,
+      "creation_resources": true,
+      "developer_helper_inert": true,
+      "edition_access": true,
+      "edition_feature": true,
+      "forty_tasks": true,
+      "isolated": true,
+      "locality_workspace_identity": true,
+      "mode_selection": true,
+      "no_precompleted_tasks": true,
+      "profile_identity": true,
+      "remote_default_off": true,
+      "repeated_workbench_auto_save": true,
+      "scheduling_product_entry": true,
+      "second_act_resources": true,
+      "server_excluded": true,
+      "system_workspace_identity": true,
+      "tests_excluded": true
+    },
+    "boot": [
+      {
+        "phase": "first",
+        "errors": [],
+        "known_exit_pair": false,
+        "returncode": 0,
+        "wall_seconds": 10.373,
+        "max_rss_bytes": 587202560,
+        "cpu_seconds": 5.092,
+        "display": "macOS",
+        "edition": "game",
+        "exit_gain": 0.37,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.7,
+        "lab_ms": 4325,
+        "lab_pixels": [
+          2560,
+          1440
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 17.0005,
+        "mode": 3,
+        "opening_ms": 1756,
+        "opening_pixels": [
+          2560,
+          1440
+        ],
+        "opening_watched": true,
+        "p95_ms": 23.544,
+        "screen_scale": 2.0,
+        "skip_ms": 4325,
+        "static_bytes": 0,
+        "unlocked": 19,
+        "video_seconds": 0.805649666666667,
+        "window_px": [
+          2560,
+          1440
+        ]
+      },
+      {
+        "phase": "reopen",
+        "errors": [],
+        "known_exit_pair": false,
+        "returncode": 0,
+        "wall_seconds": 6.726,
+        "max_rss_bytes": 568410112,
+        "cpu_seconds": 3.971,
+        "display": "macOS",
+        "edition": "game",
+        "exit_gain": 0.37,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.37,
+        "lab_ms": 2604,
+        "lab_pixels": [
+          2560,
+          1440
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 16.902,
+        "mode": 3,
+        "opening_watched": true,
+        "p95_ms": 22.344,
+        "screen_scale": 2.0,
+        "static_bytes": 0,
+        "unlocked": 19,
+        "video_seconds": 0.0,
+        "window_px": [
+          2560,
+          1440
+        ]
+      }
+    ],
+    "boot_passed": true
+  },
+  {
+    "qa": "d3a76a62b6fe",
+    "receipt": "boot-97ba0a8e9462428ba752973e65e91516",
+    "build": "vnb-test-v0.6.1-macqa-MacAV1220-test-53c6a49d0432",
+    "commit": "53c6a49d04327266bdb9e09937a6fae92e7ac5c1",
+    "edition": "test",
+    "package": {
+      "zip": "Von-Neumann-Bottleneck-macOS-vnb-test-v0.6.1-macqa-MacAV1220-test-53c6a49d0432.zip",
+      "bytes": 234455196,
+      "sha256": "a291dbbb75af68190266a10148c5515c700deb9d0f3f3e325d1e19fbe560f68c"
+    },
+    "checks": {
+      "batch_identity": true,
+      "build_identity": true,
+      "candidate_feature": true,
+      "candidate_journey_tasks": true,
+      "candidate_profile_binding": true,
+      "capture_disabled": true,
+      "creation_export_configuration": true,
+      "creation_profile_locked": true,
+      "creation_resources": true,
+      "developer_helper_inert": true,
+      "edition_access": true,
+      "edition_feature": true,
+      "forty_tasks": true,
+      "isolated": true,
+      "locality_workspace_identity": true,
+      "mode_selection": true,
+      "no_precompleted_tasks": true,
+      "profile_identity": true,
+      "remote_default_off": true,
+      "repeated_workbench_auto_save": true,
+      "scheduling_product_entry": true,
+      "second_act_resources": true,
+      "server_excluded": true,
+      "system_workspace_identity": true,
+      "tests_excluded": true
+    },
+    "boot": [
+      {
+        "phase": "first",
+        "errors": [],
+        "known_exit_pair": false,
+        "returncode": 0,
+        "wall_seconds": 8.51,
+        "max_rss_bytes": 539885568,
+        "cpu_seconds": 3.947,
+        "display": "macOS",
+        "edition": "test",
+        "exit_gain": 0.23,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.7,
+        "lab_ms": 2661,
+        "lab_pixels": [
+          1600,
+          900
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 17.055,
+        "mode": 3,
+        "opening_watched": false,
+        "p95_ms": 22.164,
+        "screen_scale": 2.0,
+        "static_bytes": 0,
+        "unlocked": 60,
+        "video_seconds": 0.0,
+        "window_px": [
+          1600,
+          900
+        ]
+      },
+      {
+        "phase": "reopen",
+        "errors": [],
+        "known_exit_pair": false,
+        "returncode": 0,
+        "wall_seconds": 6.75,
+        "max_rss_bytes": 566837248,
+        "cpu_seconds": 3.85,
+        "display": "macOS",
+        "edition": "test",
+        "exit_gain": 0.23,
+        "focused": false,
+        "focused_after_sample": false,
+        "initial_gain": 0.23,
+        "lab_ms": 2586,
+        "lab_pixels": [
+          2560,
+          1440
+        ],
+        "logical_size": [
+          1600.0,
+          900.0
+        ],
+        "median_ms": 16.5925,
+        "mode": 3,
+        "opening_watched": false,
+        "p95_ms": 21.285,
+        "screen_scale": 2.0,
+        "static_bytes": 0,
+        "unlocked": 60,
+        "video_seconds": 0.0,
+        "window_px": [
+          2560,
+          1440
+        ]
+      }
+    ],
+    "boot_passed": true
+  }
+]

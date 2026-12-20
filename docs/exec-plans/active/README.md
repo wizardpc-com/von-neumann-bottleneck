@@ -1,6 +1,6 @@
 # Execution queue
 
-2026-12-20 · [全旅程优化与 Win / Mac 分工](journey-20261220.md)已进入双端回验。集成候选 `c1a899c` 包含 Windows `6fde1b9`、Mac `6aeadbb` 和跨端修复。Mac 复测使用同一候选，继续在原任务分支交付证据。
+2026-12-20 · **开发暂停**。先读[暂停交接与待核实事项](../../CURRENT_STATE.md)。[全旅程优化与 Win / Mac 分工](journey-20261220.md)已完成双端合入，保留作历史验收记录。当前没有在执行的开发任务。
 
 2026-11-22：[最终 Playtest 交付](../completed/20261122-final-playtest.md)已完成，进入真实玩家试玩。
 

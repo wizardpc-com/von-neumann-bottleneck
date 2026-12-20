@@ -54,8 +54,13 @@ func run() -> void:
 	view.free()
 	var scene = load("res://experiments/creation/workbench.tscn").instantiate()
 	root.add_child(scene); await settle()
+	for label: String in ["尚无对照记录", "No comparisons yet"]:
+		var history: OptionButton = scene.cost_comparison_choice
+		check(history.disabled and history.item_count == 0 and history.text == label, "Empty comparison history explains its disabled state in " + label)
+		scene.toggle_language(); await settle()
 	scene.source_kind = 2
 	scene.compare_transport(); await settle()
+	check(not scene.cost_comparison_choice.disabled and scene.cost_comparison_choice.text.begins_with("#1"), "The first actual comparison replaces the empty message")
 	check(scene.transport_comparisons.size() == 1 and scene.transport_comparisons[0].results.raw.ok and not scene.transport_comparisons[0].results.predictive.ok, "Untrained comparison retains successful RAW and explicit predictive failure")
 	check(not scene.session.set_mode("predict").ok, "Paired RAW cannot bypass model restoration")
 	check(scene.session.train().ok, "Learn for paired comparison")

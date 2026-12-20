@@ -2152,6 +2152,8 @@ func compare_transport() -> void:
 func refresh_cost_comparison() -> void:
 	if not is_instance_valid(cost_comparison_choice): return
 	cost_comparison_choice.clear()
+	if transport_comparisons.is_empty():
+		cost_comparison_choice.text = text2("尚无对照记录", "No comparisons yet")
 	for index: int in transport_comparisons.size():
 		var measured: Dictionary = transport_comparisons[index]
 		cost_comparison_choice.add_item("#%d · N=%d · CPU %d / bus %d / req %d"%[index+1,measured.source_length,measured.machine.cpu_ops_per_cycle,measured.machine.bytes_per_cycle,measured.machine.request_cycles])

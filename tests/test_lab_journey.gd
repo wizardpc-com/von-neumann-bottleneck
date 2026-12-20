@@ -120,5 +120,31 @@ func run() -> void:
 	Dock.place(tool, &"profiler", area, [&"mission"], [&"profiler"], windows)
 	check(tool.position == moved, "A docked panel keeps the player's position when reopened")
 	for node: Control in [task, tool, second]: node.queue_free()
+	await check_archive_reread()
 	print(("PASS: " if failures == 0 else "FAIL: ") + "lab journey %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
+
+func check_archive_reread() -> void:
+	const Skin = preload("res://src/lab/room_page_skin.gd")
+	var save: Node = root.get_node("GlobalSave")
+	save.configure_for_test("user://archive-save.json", "user://archive-workbench.json")
+	save.game_player_content.completed_levels[&"tutorial"] = true
+	var reader := preload("res://src/lab/lab_archive.gd").new()
+	reader.terminal_page = true
+	root.add_child(reader)
+	for wall: bool in [true, false]:
+		reader.present(false)
+		if wall: Skin.apply(reader, "archive")
+		await settle()
+		var entry := reader.list.get_child(0) as Button
+		check(not entry.disabled, "The completed tutorial opens the first archive record")
+		var ink := entry.get_theme_color("font_color")
+		check((ink.get_luminance() < 0.5) == wall, "Archive ink matches its background")
+		entry.pressed.emit()
+		reader.close_button.grab_focus()
+		await settle()
+		check(entry.get_theme_color("font_color") == ink, "Rereading preserves archive ink after focus moves")
+		if wall: Skin.revert(reader)
+		reader.close()
+	reader.queue_free()
+	await settle()

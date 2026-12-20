@@ -147,8 +147,8 @@ func _show(id: String) -> void:
 		var entry: Button = list.get_node_or_null("Fragment_" + id)
 		if entry != null:
 			entry.text = "%02d  %s" % [int(entry.get_meta("page", 0)), Fragments.title(fragment, english)]
-			entry.remove_theme_color_override("font_color")
-			entry.add_theme_color_override("font_color", Palette.TERM_TEXT if terminal_page else Palette.LAB_INK)
+			# The wall skin remaps the reading ink after the list is built.
+			entry.add_theme_color_override("font_color", entry.get_theme_color("font_hover_color"))
 
 func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:
 	var node := Label.new(); node.text = text; node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

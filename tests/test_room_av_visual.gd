@@ -126,6 +126,20 @@ func check_rim(mesh: Mesh) -> void:
 	check(minimum > 0.0 and maximum <= minimum * 1.001, "Uniform, forward U across arcs and straight edges")
 
 func check_furnishings(room: Room) -> void:
+	var dust := room._dust
+	check(dust is CPUParticles3D and dust.amount == 4 and dust.is_visible_in_tree(),
+		"Four CPU dust motes remain visible in the lab")
+	check(is_equal_approx(dust.lifetime, 8.0) and is_equal_approx(dust.preprocess, 8.0)
+		and dust.position.is_equal_approx(Vector3(-1.8, 2.1, 2.8)), "Dust lifetime, warm-up and position")
+	check(dust.emission_shape == CPUParticles3D.EMISSION_SHAPE_BOX
+		and dust.emission_box_extents.is_equal_approx(Vector3(0.9, 0.5, 0.4))
+		and dust.gravity.is_equal_approx(Vector3(0, 0.012, 0))
+		and is_equal_approx(dust.initial_velocity_min, 0.015) and is_equal_approx(dust.initial_velocity_max, 0.03),
+		"Dust stays in the original light pool with the same upward drift")
+	var mote := dust.mesh as SphereMesh
+	check(mote != null and is_equal_approx(mote.radius, 0.008) and is_equal_approx(mote.height, 0.016)
+		and mote.material is StandardMaterial3D and (mote.material as StandardMaterial3D).albedo_color.a > 0.0,
+		"Each mote has a nontransparent sphere to draw")
 	# A cover must not consist of coplanar pieces fighting for depth. Its
 	# upper and lower faces and rim share one collider and one drawn surface.
 	var covers := room.model.find_children("Handbook | cloth cover*", "MeshInstance3D", true, false)
